@@ -1,0 +1,752 @@
+'use client';
+
+import { use, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  AlertTriangle,
+  BookOpen,
+  DoorOpen,
+  Loader2,
+  LogOut,
+  X,
+} from 'lucide-react';
+import { PabloBrandLogo } from '@/components/PabloBrandLogo';
+import { RulesModal } from '@/components/RulesModal';
+import { FirebaseSetupBanner } from '@/components/FirebaseSetupBanner';
+import { SecretRoleCard } from '@/components/game/SecretRoleCard';
+import { VideoGrid } from '@/components/game/VideoGrid';
+import { ChatDrawer } from '@/components/game/ChatDrawer';
+import { BottomControlBar } from '@/components/game/BottomControlBar';
+import { LobbyView } from '@/components/game/LobbyView';
+import { NightPhaseView } from '@/components/game/NightPhaseView';
+import { DayPhaseView } from '@/components/game/DayPhaseView';
+import { VotingPhaseView } from '@/components/game/VotingPhaseView';
+import { GameEndedView } from '@/components/game/GameEndedView';
+import { useWebRTCMesh } from '@/hooks/useWebRTCMesh';
+import { isFirebaseConfigured } from '@/lib/firebase';
+import {
+  areAllNightActionsSubmitted,
+  getCommunicationPermissions,
+  getSortedPlayers,
+  haveAllLivingPlayersVoted,
+  normalizeRoomCode,
+} from '@/lib/gameEngine';
+import {
+  joinRoom,
+  kickPlayer,
+  leaveRoom,
+  resetRoomToLobby,
+  sendChatMessage,
+  sendGangQuickSignal,
+  startGame,
+  submitConArtistAction,
+  submitDetectiveInvestigate,
+  submitDoctorProtect,
+  submitPabloTarget,
+  submitRightHandSilence,
+  submitVote,
+  subscribeToMessages,
+  subscribeToRoom,
+  transitionDayToVoting,
+  triggerNightResolution,
+  triggerVoteResolution,
+  updateRoomSettings,
+} from '@/lib/roomService';
+import {
+  clearLocalSession,
+  generatePlayerId,
+  getLocalSession,
+  saveLocalSession,
+} from '@/lib/session';
+import type { ChatMessage, ConArtistAction, GameSettings, RoomDoc } from '@/types/game';
+
+interface RoomPageProps {
+  params: Promise<{ code: string }>;
+}
+
+export default function RoomPage({ params }: RoomPageProps) {
+  const resolvedParams = use(params);
+  const code = normalizeRoomCode(resolvedParams.code);
+  const router = useRouter();
+
+  const [playerId, setPlayerId] = useState<string | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+
+  const [room, setRoom] = useState<RoomDoc | null>(null);
+  const [roomLoading, setRoomLoading] = useState(true);
+  const [roomError, setRoomError] = useState<string | null>(null);
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const lastSeenMessageCountRef = useRef(0);
+  const initialMessagesSyncedRef = useRef(false);
+
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Direct-URL quick join state
+  const [quickJoinName, setQuickJoinName] = useState('');
+  const [quickJoinBusy, setQuickJoinBusy] = useState(false);
+  const [quickJoinError, setQuickJoinError] = useState<string | null>(null);
+
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+
+  // Restore local session (only token/name/roomCode in localStorage)
+  useEffect(() => {
+    const saved = getLocalSession();
+    if (saved) {
+      setPlayerId(saved.playerId);
+      setQuickJoinName(saved.playerName);
+    }
+    setSessionReady(true);
+  }, []);
+
+  // Subscribe to Firestore Room document & Messages subcollection
+  useEffect(() => {
+    if (!code || !isFirebaseConfigured()) {
+      setRoomLoading(false);
+      return;
+    }
+
+    setRoomLoading(true);
+    const unsubRoom = subscribeToRoom(
+      code,
+      (docData) => {
+        setRoom(docData);
+        setRoomLoading(false);
+        if (!docData) {
+          setRoomError('لم يتم العثور على هذه الغرفة أو تم إغلاقها.');
+        } else {
+          setRoomError(null);
+        }
+      },
+      (err) => {
+        setRoomLoading(false);
+        setRoomError(err.message || 'تعذر الاتصال بـ Firebase Firestore.');
+      }
+    );
+
+    const unsubMessages = subscribeToMessages(
+      code,
+      (list) => {
+        setMessages(list);
+      },
+      () => {
+        // Ignore transient chat subscription error
+      }
+    );
+
+    return () => {
+      unsubRoom();
+      unsubMessages();
+    };
+  }, [code]);
+
+  // Track unread chat count accurately
+  useEffect(() => {
+    if (!initialMessagesSyncedRef.current && messages.length > 0) {
+      initialMessagesSyncedRef.current = true;
+      lastSeenMessageCountRef.current = messages.length;
+      setUnreadCount(0);
+      return;
+    }
+
+    if (chatOpen) {
+      lastSeenMessageCountRef.current = messages.length;
+      setUnreadCount(0);
+    } else if (messages.length > lastSeenMessageCountRef.current) {
+      setUnreadCount(messages.length - lastSeenMessageCountRef.current);
+    }
+  }, [chatOpen, messages.length]);
+
+  const currentPlayer = useMemo(() => {
+    if (!room || !playerId) return null;
+    return room.players[playerId] ?? null;
+  }, [playerId, room]);
+
+  const sortedPlayers = useMemo(() => (room ? getSortedPlayers(room.players) : []), [room]);
+  const peerIds = useMemo(() => sortedPlayers.map((p) => p.id), [sortedPlayers]);
+
+  // Strict phase & silence permissions for Mic & Chat
+  const permissions = useMemo(
+    () => getCommunicationPermissions(room, currentPlayer),
+    [currentPlayer, room]
+  );
+
+  // WebRTC multi-party Voice/Video mesh (only active once seated in the room)
+  const rtc = useWebRTCMesh({
+    roomCode: code,
+    playerId: currentPlayer ? currentPlayer.id : null,
+    peerIds: currentPlayer ? peerIds : [],
+    canUseMic: permissions.canUseMic,
+  });
+
+  // Synchronized countdown ticker
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 500);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const remainingSeconds = useMemo(() => {
+    if (!room || room.status === 'lobby' || room.status === 'ended') return 0;
+    return Math.max(0, Math.ceil((room.phaseEndsAt - nowMs) / 1000));
+  }, [nowMs, room]);
+
+  // Idempotent automatic phase transitions (Host triggers immediately; living client fallback at -2.5s)
+  const resolvingGuardRef = useRef<string>('');
+  useEffect(() => {
+    if (!room || !currentPlayer) return;
+    if (room.status === 'lobby' || room.status === 'ended') {
+      resolvingGuardRef.current = '';
+      return;
+    }
+
+    const isHost = room.hostId === currentPlayer.id;
+    const msPastEnd = nowMs - room.phaseEndsAt;
+    const timerExpired = isHost ? msPastEnd >= 0 : msPastEnd >= 2500;
+
+    if (room.status === 'night') {
+      const allDone = areAllNightActionsSubmitted(room);
+      const guardKey = `night-${room.round}-${room.phaseStartedAt}`;
+      if ((allDone || timerExpired) && resolvingGuardRef.current !== guardKey) {
+        resolvingGuardRef.current = guardKey;
+        const delay = allDone && !timerExpired ? 1200 : 0;
+        const timer = window.setTimeout(() => {
+          void triggerNightResolution(room.code, room.round).catch(() => {
+            resolvingGuardRef.current = '';
+          });
+        }, delay);
+        return () => window.clearTimeout(timer);
+      }
+    }
+
+    if (room.status === 'day' && timerExpired) {
+      const guardKey = `day-${room.round}-${room.phaseStartedAt}`;
+      if (resolvingGuardRef.current !== guardKey) {
+        resolvingGuardRef.current = guardKey;
+        void transitionDayToVoting(room.code, room.round).catch(() => {
+          resolvingGuardRef.current = '';
+        });
+      }
+    }
+
+    if (room.status === 'voting') {
+      const allVoted = haveAllLivingPlayersVoted(room);
+      const guardKey = `vote-${room.round}-${room.phaseStartedAt}`;
+      if ((allVoted || timerExpired) && resolvingGuardRef.current !== guardKey) {
+        resolvingGuardRef.current = guardKey;
+        const delay = allVoted && !timerExpired ? 1200 : 0;
+        const timer = window.setTimeout(() => {
+          void triggerVoteResolution(room.code, room.round).catch(() => {
+            resolvingGuardRef.current = '';
+          });
+        }, delay);
+        return () => window.clearTimeout(timer);
+      }
+    }
+  }, [currentPlayer, nowMs, room]);
+
+  // Direct-URL quick join handler
+  const handleQuickJoin = async (e: FormEvent) => {
+    e.preventDefault();
+    setQuickJoinError(null);
+    setQuickJoinBusy(true);
+    try {
+      const id = playerId ?? generatePlayerId();
+      const joined = await joinRoom(code, quickJoinName, id);
+      saveLocalSession({
+        playerId: id,
+        playerName: joined.players[id]?.name ?? quickJoinName.trim(),
+        roomCode: joined.code,
+      });
+      setPlayerId(id);
+    } catch (err) {
+      setQuickJoinError(err instanceof Error ? err.message : 'تعذر الانضمام للغرفة.');
+    } finally {
+      setQuickJoinBusy(false);
+    }
+  };
+
+  const handleConfirmLeave = useCallback(async () => {
+    if (room && currentPlayer) {
+      try {
+        await leaveRoom(room.code, currentPlayer.id);
+      } catch {
+        // Ignore
+      }
+    }
+    clearLocalSession();
+    router.push('/');
+  }, [currentPlayer, room, router]);
+
+  // ---- Action Callbacks ----
+  const handleUpdateSettings = useCallback(
+    async (partial: Partial<GameSettings>) => {
+      if (!room || !currentPlayer) return;
+      await updateRoomSettings(room.code, currentPlayer.id, partial);
+    },
+    [currentPlayer, room]
+  );
+
+  const handleStartGame = useCallback(async () => {
+    if (!room || !currentPlayer) return;
+    await startGame(room.code, currentPlayer.id);
+  }, [currentPlayer, room]);
+
+  const handleKickPlayer = useCallback(
+    async (targetId: string) => {
+      if (!room || !currentPlayer) return;
+      await kickPlayer(room.code, currentPlayer.id, targetId);
+    },
+    [currentPlayer, room]
+  );
+
+  const handlePabloAction = useCallback(
+    async (targetId: string, confirm: boolean) => {
+      if (!room || !currentPlayer) return;
+      const res = await submitPabloTarget(room.code, currentPlayer.id, targetId, confirm);
+      if (res.shouldResolve) {
+        window.setTimeout(() => {
+          void triggerNightResolution(room.code, res.round);
+        }, 1000);
+      }
+    },
+    [currentPlayer, room]
+  );
+
+  const handleGangSignal = useCallback(
+    async (text: string, targetId?: string) => {
+      if (!room || !currentPlayer) return;
+      await sendGangQuickSignal(room.code, currentPlayer.id, text, targetId);
+    },
+    [currentPlayer, room]
+  );
+
+  const handleRightHandAction = useCallback(
+    async (targetId: string) => {
+      if (!room || !currentPlayer) return;
+      const res = await submitRightHandSilence(room.code, currentPlayer.id, targetId);
+      if (res.shouldResolve) {
+        window.setTimeout(() => {
+          void triggerNightResolution(room.code, res.round);
+        }, 1000);
+      }
+    },
+    [currentPlayer, room]
+  );
+
+  const handleDoctorAction = useCallback(
+    async (targetId: string) => {
+      if (!room || !currentPlayer) return;
+      const res = await submitDoctorProtect(room.code, currentPlayer.id, targetId);
+      if (res.shouldResolve) {
+        window.setTimeout(() => {
+          void triggerNightResolution(room.code, res.round);
+        }, 1000);
+      }
+    },
+    [currentPlayer, room]
+  );
+
+  const handleDetectiveAction = useCallback(
+    async (targetId: string) => {
+      if (!room || !currentPlayer) {
+        throw new Error('غير متصل بالغرفة.');
+      }
+      const res = await submitDetectiveInvestigate(room.code, currentPlayer.id, targetId);
+      if (res.shouldResolve) {
+        window.setTimeout(() => {
+          void triggerNightResolution(room.code, res.round);
+        }, 1800);
+      }
+      return res.result;
+    },
+    [currentPlayer, room]
+  );
+
+  const handleConArtistAction = useCallback(
+    async (action: ConArtistAction) => {
+      if (!room || !currentPlayer) return;
+      const res = await submitConArtistAction(room.code, currentPlayer.id, action);
+      if (res.shouldResolve) {
+        window.setTimeout(() => {
+          void triggerNightResolution(room.code, res.round);
+        }, 1000);
+      }
+    },
+    [currentPlayer, room]
+  );
+
+  const handleEndDiscussionEarly = useCallback(async () => {
+    if (!room) return;
+    await transitionDayToVoting(room.code, room.round);
+  }, [room]);
+
+  const handleCastVote = useCallback(
+    async (targetId: string) => {
+      if (!room || !currentPlayer) return;
+      const res = await submitVote(room.code, currentPlayer.id, targetId);
+      if (res.shouldResolve) {
+        window.setTimeout(() => {
+          void triggerVoteResolution(room.code, res.round);
+        }, 1000);
+      }
+    },
+    [currentPlayer, room]
+  );
+
+  const handleReturnToLobby = useCallback(async () => {
+    if (!room || !currentPlayer) return;
+    await resetRoomToLobby(room.code, currentPlayer.id);
+  }, [currentPlayer, room]);
+
+  const handleSendChat = useCallback(
+    async (text: string) => {
+      if (!room || !currentPlayer) return;
+      await sendChatMessage(room, currentPlayer.id, text);
+    },
+    [currentPlayer, room]
+  );
+
+  // ---- Loading / Missing Firebase / Not Found / Direct-URL Join States ----
+  if (!isFirebaseConfigured()) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-4">
+        <PabloBrandLogo size="hero" />
+        <FirebaseSetupBanner />
+        <button
+          type="button"
+          onClick={() => router.push('/')}
+          className="rounded-2xl border border-[#2B3948] bg-[#131A22] py-3 text-sm font-bold text-[#F4EFE6]"
+        >
+          العودة للصفحة الرئيسية
+        </button>
+      </main>
+    );
+  }
+
+  if (roomLoading || !sessionReady) {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4">
+        <Loader2 className="h-9 w-9 animate-spin text-[#C9A24B]" />
+        <p className="text-sm font-bold text-[#D8D3C8]">جاري الاتصال بغرفة {code}…</p>
+      </main>
+    );
+  }
+
+  if (roomError || !room) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#B91C1C]/50 bg-[#3B1115] text-[#FCA5A5]">
+          <AlertTriangle className="h-7 w-7" />
+        </div>
+        <h1 className="text-lg font-extrabold text-[#F4EFE6]">تعذر الدخول إلى الغرفة</h1>
+        <p className="text-xs text-[#9BA7B4]">
+          {roomError ?? 'لم يتم العثور على غرفة بهذا الرمز.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            clearLocalSession();
+            router.push('/');
+          }}
+          className="w-full rounded-2xl bg-gradient-to-l from-[#8B1E24] to-[#B91C1C] py-3 text-sm font-extrabold text-[#F4EFE6]"
+        >
+          العودة إلى الصفحة الرئيسية
+        </button>
+      </main>
+    );
+  }
+
+  // Player visited /room/[code] directly (or was kicked from lobby) -> show quick join card
+  if (!currentPlayer) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 px-4 py-8">
+        <PabloBrandLogo size="hero" />
+        <section className="cartel-card rounded-3xl p-5">
+          <div className="mb-4 text-center">
+            <div className="text-xs text-[#9BA7B4]">الانضمام المباشر للغرفة</div>
+            <div dir="ltr" className="font-mono text-2xl font-black tracking-[0.25em] text-[#E5C878]">
+              {room.code}
+            </div>
+          </div>
+
+          {room.status !== 'lobby' ? (
+            <div className="space-y-4 text-center">
+              <div className="rounded-xl border border-[#B91C1C]/50 bg-[#351115] p-3 text-xs font-bold text-[#FCA5A5]">
+                اللعبة بدأت بالفعل في هذه الغرفة ولا يمكن الانضمام الآن.
+              </div>
+              <button
+                type="button"
+                onClick={() => router.push('/')}
+                className="w-full rounded-xl border border-[#2B3948] bg-[#0E1318] py-2.5 text-xs font-bold text-[#F4EFE6]"
+              >
+                العودة للرئيسية
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleQuickJoin} className="space-y-3.5">
+              <div>
+                <label
+                  htmlFor="quickName"
+                  className="mb-1.5 block text-xs font-bold text-[#D8D3C8]"
+                >
+                  اختر اسمك للانضمام
+                </label>
+                <input
+                  id="quickName"
+                  type="text"
+                  value={quickJoinName}
+                  onChange={(e) => setQuickJoinName(e.target.value)}
+                  maxLength={20}
+                  placeholder="اكتب اسمك..."
+                  className="w-full rounded-xl border border-[#2B3948] bg-[#0E1318] px-4 py-3 text-sm font-semibold text-[#F4EFE6] outline-none focus:border-[#C9A24B]"
+                />
+              </div>
+
+              {quickJoinError && (
+                <div className="rounded-xl border border-[#B91C1C]/55 bg-[#351115] px-3 py-2 text-xs font-bold text-[#FCA5A5]">
+                  {quickJoinError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={quickJoinBusy}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#C9A24B] to-[#E2C375] py-3 text-sm font-extrabold text-[#0E1318]"
+              >
+                {quickJoinBusy ? (
+                  <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                ) : (
+                  <>
+                    <DoorOpen className="h-4.5 w-4.5" />
+                    <span>دخول الغرفة الآن</span>
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+        </section>
+      </main>
+    );
+  }
+
+  const phaseBadge =
+    room.status === 'lobby'
+      ? { label: 'اللوبي', cls: 'border-[#C9A24B]/45 bg-[#C9A24B]/15 text-[#E5C878]' }
+      : room.status === 'night'
+        ? { label: `الليل • ج${room.round}`, cls: 'border-[#B91C1C]/55 bg-[#3B1115] text-[#FCA5A5]' }
+        : room.status === 'day'
+          ? { label: `الحوار • ج${room.round}`, cls: 'border-[#38BDF8]/50 bg-[#123142] text-[#7DD3FC]' }
+          : room.status === 'voting'
+            ? { label: `التصويت • ج${room.round}`, cls: 'border-[#F87171]/60 bg-[#4A141A] text-[#FECACA]' }
+            : { label: 'نهاية المباراة', cls: 'border-[#10B981]/50 bg-[#065F46]/40 text-[#6EE7B7]' };
+
+  return (
+    <div className="min-h-dvh pb-36">
+      {/* Sticky Compact Header */}
+      <header className="sticky top-0 z-30 border-b border-[#C9A24B]/20 bg-[#0E1318]/92 backdrop-blur-md">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
+          <PabloBrandLogo size="compact" />
+
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-extrabold ${phaseBadge.cls}`}
+            >
+              {phaseBadge.label}
+            </span>
+
+            <span
+              dir="ltr"
+              className="hidden rounded-full border border-[#2B3948] bg-[#131A22] px-2.5 py-1 font-mono text-[11px] font-bold text-[#E5C878] sm:inline-block"
+            >
+              {room.code}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setRulesOpen(true)}
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#2B3948] bg-[#131A22] text-[#C9A24B] transition hover:border-[#C9A24B]"
+              title="دليل الأدوار والتعليمات"
+              aria-label="دليل الأدوار والتعليمات"
+            >
+              <BookOpen className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (room.status === 'lobby' || room.status === 'ended') {
+                  void handleConfirmLeave();
+                } else {
+                  setLeaveConfirmOpen(true);
+                }
+              }}
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#2B3948] bg-[#131A22] text-[#9BA7B4] transition hover:border-[#B91C1C]/60 hover:text-[#FCA5A5]"
+              title="مغادرة الغرفة"
+              aria-label="مغادرة الغرفة"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Stack */}
+      <main className="mx-auto max-w-3xl space-y-3.5 px-3 pt-3 sm:px-4">
+        {/* Graceful Media Permission Notice */}
+        {rtc.mediaNotice && (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#C9A24B]/40 bg-[#231C11]/90 px-3.5 py-2 text-[11px] font-semibold text-[#F3DA94]">
+            <span>{rtc.mediaNotice}</span>
+            <button
+              type="button"
+              onClick={rtc.dismissMediaNotice}
+              className="rounded-lg p-1 text-[#E5C878] hover:bg-[#0E1318]/40"
+              aria-label="إغلاق التنبيه"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Responsive Mobile-First WebRTC Video & Voice Strip / Grid */}
+        <VideoGrid
+          players={sortedPlayers}
+          hostId={room.hostId}
+          currentPlayerId={currentPlayer.id}
+          silencedPlayerId={room.status === 'day' ? room.currentSilencedPlayerId : null}
+          localStream={rtc.localStream}
+          remoteStreams={rtc.remoteStreams}
+          speakingMap={rtc.speakingMap}
+          isLocalMicOn={rtc.isMicEnabled}
+          isLocalCamOn={rtc.isCamEnabled}
+        />
+
+        {/* In-Round Tap-to-Reveal Secret Role Card (always available during active rounds) */}
+        {room.status !== 'lobby' && room.status !== 'ended' && (
+          <SecretRoleCard
+            key={`role-card-${room.round}`}
+            player={currentPlayer}
+            allPlayers={sortedPlayers}
+          />
+        )}
+
+        {/* Phase-Specific Core Views */}
+        {room.status === 'lobby' && (
+          <LobbyView
+            room={room}
+            currentPlayerId={currentPlayer.id}
+            onUpdateSettings={handleUpdateSettings}
+            onStartGame={handleStartGame}
+            onKickPlayer={handleKickPlayer}
+          />
+        )}
+
+        {room.status === 'night' && (
+          <NightPhaseView
+            key={`night-${room.round}-${room.phaseStartedAt}`}
+            room={room}
+            currentPlayer={currentPlayer}
+            remainingSeconds={remainingSeconds}
+            onPabloAction={handlePabloAction}
+            onGangSignal={handleGangSignal}
+            onRightHandAction={handleRightHandAction}
+            onDoctorAction={handleDoctorAction}
+            onDetectiveAction={handleDetectiveAction}
+            onConArtistAction={handleConArtistAction}
+          />
+        )}
+
+        {room.status === 'day' && (
+          <DayPhaseView
+            room={room}
+            currentPlayer={currentPlayer}
+            remainingSeconds={remainingSeconds}
+            onEndDiscussionEarly={handleEndDiscussionEarly}
+          />
+        )}
+
+        {room.status === 'voting' && (
+          <VotingPhaseView
+            room={room}
+            currentPlayer={currentPlayer}
+            remainingSeconds={remainingSeconds}
+            onCastVote={handleCastVote}
+          />
+        )}
+
+        {room.status === 'ended' && (
+          <GameEndedView
+            room={room}
+            currentPlayerId={currentPlayer.id}
+            onReturnToLobby={handleReturnToLobby}
+            onGoHome={() => {
+              clearLocalSession();
+              router.push('/');
+            }}
+          />
+        )}
+      </main>
+
+      {/* Fixed Bottom Control Bar (Mic / Cam / Chat + Strict Phase Lock Indicator) */}
+      <BottomControlBar
+        permissions={permissions}
+        isMicEnabled={rtc.isMicEnabled}
+        isCamEnabled={rtc.isCamEnabled}
+        isRequestingMedia={rtc.isRequestingMedia}
+        unreadCount={unreadCount}
+        onToggleMic={() => void rtc.toggleMic()}
+        onToggleCamera={() => void rtc.toggleCamera()}
+        onToggleChat={() => setChatOpen((prev) => !prev)}
+      />
+
+      {/* Real-Time Chat Drawer */}
+      <ChatDrawer
+        open={chatOpen}
+        onClose={() => setChatOpen(false)}
+        messages={messages}
+        currentPlayerId={currentPlayer.id}
+        permissions={permissions}
+        onSendMessage={handleSendChat}
+      />
+
+      {/* Rules Modal */}
+      <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
+
+      {/* Active Game Leave Confirmation Dialog */}
+      {leaveConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="cartel-card w-full max-w-sm rounded-3xl p-5 text-center">
+            <h3 className="text-base font-extrabold text-[#F4EFE6]">مغادرة المباراة؟</h3>
+            <p className="mt-2 text-xs leading-relaxed text-[#9BA7B4]">
+              اللعبة قيد التشغيل حالياً. إذا غادرت الآن سيتم اعتبارك منسحباً من الجولة.
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setLeaveConfirmOpen(false)}
+                className="rounded-xl border border-[#2B3948] bg-[#0E1318] py-2.5 text-xs font-bold text-[#F4EFE6]"
+              >
+                البقاء في اللعبة
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmLeave()}
+                className="rounded-xl bg-[#B91C1C] py-2.5 text-xs font-extrabold text-[#F4EFE6]"
+              >
+                نعم، مغادرة
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#1B2531"/>
+      <stop offset="100%" stop-color="#0E1318"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E5C878"/>
+      <stop offset="50%" stop-color="#C9A24B"/>
+      <stop offset="100%" stop-color="#9A762B"/>
+    </linearGradient>
+    <linearGradient id="crimson" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#B91C1C"/>
+      <stop offset="100%" stop-color="#7F1D1D"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" stroke="url(#gold)" stroke-width="5" stroke-opacity="0.55"/>
+  <rect x="38" y="38" width="436" height="436" rx="80" stroke="#F4EFE6" stroke-width="1.5" stroke-opacity="0.12"/>
+  <!-- Cartel Fedora Silhouette -->
+  <path d="M132 238 C164 176 202 140 256 140 C310 140 348 176 380 238 Z" fill="#131A22" stroke="url(#gold)" stroke-width="6"/>
+  <path d="M150 226 C210 212 302 212 362 226 L372 246 C306 232 206 232 140 246 Z" fill="url(#crimson)"/>
+  <ellipse cx="256" cy="252" rx="176" ry="30" fill="#0B0F14" stroke="url(#gold)" stroke-width="5"/>
+  <!-- Luxury Diamond Accent -->
+  <path d="M256 168 L272 192 L256 210 L240 192 Z" fill="url(#gold)"/>
+  <!-- Arabic Lettering Mark -->
+  <text x="256" y="356" text-anchor="middle" fill="#F4EFE6" font-family="Arial, sans-serif" font-weight="800" font-size="94">بابلو</text>
+  <text x="256" y="408" text-anchor="middle" fill="#C9A24B" font-family="Georgia, serif" font-weight="700" font-size="30" letter-spacing="12">PABLO</text>
+</svg>

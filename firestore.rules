@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Rooms collection for PABLO ("بابلو") real-time social deduction game
+    match /rooms/{roomCode} {
+      // Allow players to read and update active rooms
+      allow read, create, update: if true;
+      allow delete: if false;
+
+      // Real-time room chat & system announcements
+      match /messages/{messageId} {
+        allow read, create: if true;
+        allow update, delete: if false;
+      }
+
+      // Ephemeral WebRTC mesh signaling (offers, answers, ICE candidates)
+      match /signals/{signalId} {
+        allow read, create, delete: if true;
+        allow update: if false;
+      }
+    }
+  }
+}
