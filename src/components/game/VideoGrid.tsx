@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  Bot,
   ChevronDown,
   ChevronUp,
   Crown,
@@ -170,12 +171,21 @@ function VideoTile({
                   : 'border-[var(--theme-border-accent)] bg-[var(--theme-bg-secondary)] text-[var(--theme-accent-soft)]'
             }`}
           >
-            {getInitials(player.name)}
+            {player.isBot ? <Bot className={compact ? 'h-5 w-5' : 'h-6 w-6'} /> : getInitials(player.name)}
           </div>
           {!compact && (
             <span className="mt-1.5 flex items-center gap-1 text-[10px] text-[var(--theme-text-muted)]">
-              <VideoOff className="h-3 w-3" />
-              الكاميرا مغلقة
+              {player.isBot ? (
+                <>
+                  <Bot className="h-3 w-3 text-[var(--theme-accent)]" />
+                  بوت ذكي
+                </>
+              ) : (
+                <>
+                  <VideoOff className="h-3 w-3" />
+                  الكاميرا مغلقة
+                </>
+              )}
             </span>
           )}
         </div>
@@ -207,8 +217,13 @@ function VideoTile({
           )}
         </div>
 
-        {/* Local Mic / Speaking indicator */}
-        {isSpeaking ? (
+        {/* Local Mic / Speaking / Bot indicator */}
+        {player.isBot ? (
+          <span className="inline-flex items-center gap-0.5 rounded-md border border-[var(--theme-border-accent)] bg-[var(--theme-bg)]/85 px-1.5 py-0.5 text-[9px] font-extrabold text-[var(--theme-accent-soft)]">
+            <Bot className="h-2.5 w-2.5" />
+            بوت
+          </span>
+        ) : isSpeaking ? (
           <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#10B981]/90 text-[#0E1318]">
             <Volume2 className="h-3 w-3" />
           </span>

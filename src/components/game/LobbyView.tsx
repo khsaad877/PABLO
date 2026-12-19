@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import {
+  Bot,
   Check,
   Clock,
   Copy,
@@ -9,13 +10,14 @@ import {
   Link2,
   Loader2,
   Play,
+  Plus,
   Settings2,
   Sliders,
   Sparkles,
   UserMinus,
   Users,
 } from 'lucide-react';
-import { getMinimumPlayers, getSortedPlayers } from '@/lib/gameEngine';
+import { MAX_PLAYERS, getMinimumPlayers, getSortedPlayers } from '@/lib/gameEngine';
 import { getModeCopy, getRoleDefinitions, normalizeGameMode } from '@/lib/roles';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import type { GameMode, GameSettings, RoomDoc } from '@/types/game';
@@ -25,6 +27,7 @@ interface LobbyViewProps {
   currentPlayerId: string;
   onUpdateSettings: (partial: Partial<GameSettings>) => Promise<void>;
   onUpdateMode: (mode: GameMode) => Promise<void>;
+  onAddBot: () => Promise<void>;
   onStartGame: () => Promise<void>;
   onKickPlayer: (targetId: string) => Promise<void>;
 }
@@ -36,6 +39,7 @@ export function LobbyView({
   currentPlayerId,
   onUpdateSettings,
   onUpdateMode,
+  onAddBot,
   onStartGame,
   onKickPlayer,
 }: LobbyViewProps) {
@@ -53,6 +57,7 @@ export function LobbyView({
   const [copiedLink, setCopiedLink] = useState(false);
   const [customSeconds, setCustomSeconds] = useState(String(room.settings.discussionSeconds));
   const [starting, setStarting] = useState(false);
+  const [addingBot, setAddingBot] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const handleCopyCode = async () => {
@@ -113,6 +118,19 @@ export function LobbyView({
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'تعذر بدء المباراة.');
       setStarting(false);
+    }
+  };
+
+  const handleAddBotClick = async () => {
+    if (!isHost || addingBot || players.length >= MAX_PLAYERS) return;
+    setAddingBot(true);
+    setActionError(null);
+    try {
+      await onAddBot();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'تعذر إضافة البوت.');
+    } finally {
+      setAddingBot(false);
     }
   };
 
@@ -203,20 +221,39 @@ export function LobbyView({
 
       {/* Players Roster */}
       <section className="cartel-card rounded-3xl p-4 sm:p-5">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Users className="h-4.5 w-4.5 text-[var(--theme-accent)]" />
             <h2 className="text-sm font-extrabold text-[var(--theme-text)]">
               {copy.lobbyPlayersTitle} ({players.length})
             </h2>
           </div>
-          <span
-            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-              canStart ? 'theme-alert-success' : 'theme-alert-warning'
-            }`}
-          >
-            الحد الأدنى: {minPlayers} {copy.minPlayersSuffix}
-          </span>
+
+          <div className="flex items-center gap-2">
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                canStart ? 'theme-alert-success' : 'theme-alert-warning'
+              }`}
+            >
+              الحد الأدنى: {minPlayers} {copy.minPlayersSuffix}
+            </span>
+
+            {isHost && (
+              <button
+                type="button"
+                disabled={addingBot || players.length >= MAX_PLAYERS}
+                onClick={() => void handleAddBotClick()}
+                className="theme-btn-accent inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-extrabold shadow-sm transition hover:brightness-110 disabled:opacity-45"
+              >
+                {addingBot ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" />
+                )}
+                <span>إضافة بوت</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -232,9 +269,12 @@ export function LobbyView({
                     : 'border-[var(--theme-border)] bg-[var(--theme-input-bg)]'
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
                   {pIsHost && (
                     <Crown className="h-3.5 w-3.5 shrink-0 text-[var(--theme-accent-soft)]" />
+                  )}
+                  {p.isBot && (
+                    <Bot className="h-3.5 w-3.5 shrink-0 text-[var(--theme-accent)]" />
                   )}
                   <span className="truncate text-xs font-bold text-[var(--theme-text)]">
                     {p.name}
@@ -244,14 +284,19 @@ export function LobbyView({
                       </span>
                     )}
                   </span>
+                  {p.isBot && (
+                    <span className="shrink-0 rounded-md border border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)] px-1.5 py-0.5 text-[9px] font-extrabold text-[var(--theme-accent-soft)]">
+                      بوت
+                    </span>
+                  )}
                 </div>
                 {isHost && !pIsMe && (
                   <button
                     type="button"
                     onClick={() => void onKickPlayer(p.id)}
                     className="rounded-lg p-1 text-[var(--theme-text-muted)] transition hover:bg-[var(--theme-danger-bg)] hover:text-[var(--theme-danger-text)]"
-                    title="استبعاد"
-                    aria-label={`استبعاد ${p.name}`}
+                    title={p.isBot ? 'إزالة البوت' : 'استبعاد'}
+                    aria-label={p.isBot ? `إزالة البوت ${p.name}` : `استبعاد ${p.name}`}
                   >
                     <UserMinus className="h-3.5 w-3.5" />
                   </button>

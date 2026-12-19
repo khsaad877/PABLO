@@ -35,6 +35,7 @@ import {
   type SystemAnnouncement,
 } from '@/lib/gameEngine';
 import { getModeCopy, isGangRole, normalizeGameMode } from '@/lib/roles';
+import { generateBotId, pickNextBotName } from '@/lib/bots';
 import type {
   ChatMessage,
   ConArtistAction,
@@ -270,8 +271,9 @@ export async function leaveRoom(code: string, playerId: string): Promise<void> {
       const remainingPlayers = { ...room.players };
       delete remainingPlayers[playerId];
       const sorted = getSortedPlayers(remainingPlayers);
+      const nextHuman = sorted.find((p) => !p.isBot) ?? sorted[0];
       const nextHostId =
-        room.hostId === playerId ? (sorted[0]?.id ?? '') : room.hostId;
+        room.hostId === playerId ? (nextHuman?.id ?? '') : room.hostId;
 
       tx.update(ref, {
         players: remainingPlayers,
@@ -301,8 +303,9 @@ export async function leaveRoom(code: string, playerId: string): Promise<void> {
     const copy = getModeCopy(roomMode);
     const { winner, winReason } = checkWinCondition(promoted.players, roomMode);
     const remainingCandidates = getSortedPlayers(promoted.players).filter((p) => p.id !== playerId);
+    const nextHuman = remainingCandidates.find((p) => !p.isBot) ?? remainingCandidates[0];
     const nextHostId =
-      room.hostId === playerId ? (remainingCandidates[0]?.id ?? room.hostId) : room.hostId;
+      room.hostId === playerId ? (nextHuman?.id ?? room.hostId) : room.hostId;
 
     tx.update(ref, {
       players: promoted.players,
@@ -332,11 +335,78 @@ export async function leaveRoom(code: string, playerId: string): Promise<void> {
   await writeAnnouncements(code, announcements);
 }
 
+export async function addBotPlayer(code: string, hostId: string): Promise<Player> {
+  const db = getDb();
+  const ref = roomRef(code);
+
+  const { botPlayer: addedBot, roomMode } = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('الغرفة غير موجودة.');
+    const room = snap.data() as RoomDoc;
+    if (room.hostId !== hostId) {
+      throw new Error('فقط المضيف يمكنه إضافة بوتات.');
+    }
+    if (room.status !== 'lobby') {
+      throw new Error('لا يمكن إضافة بوتات بعد بدء اللعبة.');
+    }
+    if (Object.keys(room.players).length >= MAX_PLAYERS) {
+      throw new Error(`الغرفة ممتلئة (الحد الأقصى ${MAX_PLAYERS}).`);
+    }
+
+    const mode = normalizeGameMode(room.mode);
+    const botId = generateBotId();
+    const botName = pickNextBotName(mode, room.players);
+    const now = Date.now();
+
+    const botPlayer: Player = {
+      id: botId,
+      name: botName,
+      joinedAt: now,
+      isAlive: true,
+      role: null,
+      initialRole: null,
+      team: null,
+      hasUsedSelfProtect: false,
+      promotedFromRightHand: false,
+      eliminatedRound: null,
+      eliminatedBy: null,
+      detectiveNotes: [],
+      isCameraOn: false,
+      isBot: true,
+    };
+
+    tx.update(ref, {
+      [`players.${botId}`]: botPlayer,
+      updatedAt: now,
+    });
+
+    return { botPlayer, roomMode: mode };
+  });
+
+  await writeAnnouncements(
+    code,
+    [
+      {
+        type: 'system',
+        text:
+          roomMode === 'girls'
+            ? `🤖 تمت إضافة البوتة ${addedBot.name} إلى اللوبي.`
+            : `🤖 تمت إضافة البوت ${addedBot.name} إلى اللوبي.`,
+      },
+    ],
+    roomMode
+  );
+
+  return addedBot;
+}
+
 export async function kickPlayer(code: string, hostId: string, targetId: string): Promise<void> {
   if (hostId === targetId) return;
   const db = getDb();
   const ref = roomRef(code);
   let kickedName = '';
+  let wasBot = false;
+  let roomMode: GameMode = 'classic';
 
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
@@ -346,6 +416,8 @@ export async function kickPlayer(code: string, hostId: string, targetId: string)
     const target = room.players[targetId];
     if (!target) return;
     kickedName = target.name;
+    wasBot = Boolean(target.isBot);
+    roomMode = normalizeGameMode(room.mode);
     const nextPlayers = { ...room.players };
     delete nextPlayers[targetId];
     tx.update(ref, {
@@ -355,12 +427,18 @@ export async function kickPlayer(code: string, hostId: string, targetId: string)
   });
 
   if (kickedName) {
-    await writeAnnouncements(code, [
-      {
-        type: 'alert',
-        text: `🚫 تم استبعاد ${kickedName} من اللوبي بواسطة المضيف.`,
-      },
-    ]);
+    await writeAnnouncements(
+      code,
+      [
+        {
+          type: 'alert',
+          text: wasBot
+            ? `🤖 تمت إزالة البوت ${kickedName} من اللوبي.`
+            : `🚫 تم استبعاد ${kickedName} من اللوبي بواسطة المضيف.`,
+        },
+      ],
+      roomMode
+    );
   }
 }
 
@@ -417,8 +495,24 @@ export async function updateRoomMode(
     if (room.status !== 'lobby') {
       throw new Error('لا يمكن تغيير وضع اللعب بعد بدء المباراة.');
     }
+
+    // Rename existing Lobby bots to match the newly selected mode (male in Classic, female in Girls)
+    const nextPlayers: Record<string, Player> = {};
+    for (const p of getSortedPlayers(room.players)) {
+      if (!p.isBot) {
+        nextPlayers[p.id] = p;
+      }
+    }
+    for (const p of getSortedPlayers(room.players)) {
+      if (p.isBot) {
+        const newName = pickNextBotName(cleanMode, nextPlayers);
+        nextPlayers[p.id] = { ...p, name: newName };
+      }
+    }
+
     tx.update(ref, {
       mode: cleanMode,
+      players: nextPlayers,
       updatedAt: Date.now(),
     });
   });
@@ -982,6 +1076,37 @@ export async function updatePlayerCameraState(
   } catch {
     // Ignore transient errors if player already left the room
   }
+}
+
+export async function sendBotChatMessage(
+  code: string,
+  botId: string,
+  rawText: string
+): Promise<boolean> {
+  const text = rawText.trim().slice(0, 260);
+  if (!text) return false;
+
+  // Authoritative check against latest room state so phase/silence/elimination locks are NEVER violated
+  const snap = await getDoc(roomRef(code));
+  if (!snap.exists()) return false;
+  const latestRoom = snap.data() as RoomDoc;
+  const bot = latestRoom.players[botId] ?? null;
+
+  if (!bot?.isBot || !bot.isAlive) return false;
+  if (latestRoom.status !== 'day') return false;
+  if (latestRoom.currentSilencedPlayerId === bot.id) return false;
+
+  const perms = getCommunicationPermissions(latestRoom, bot);
+  if (!perms.canSendChat) return false;
+
+  await addDoc(messagesCol(latestRoom.code), {
+    senderId: bot.id,
+    senderName: bot.name,
+    text,
+    type: 'user',
+    createdAt: Date.now(),
+  });
+  return true;
 }
 
 export async function sendChatMessage(

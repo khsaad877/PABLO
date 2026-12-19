@@ -46,6 +46,7 @@ export interface Player {
   eliminatedBy: 'night' | 'vote' | null;
   detectiveNotes: DetectiveResult[];
   isCameraOn?: boolean;
+  isBot?: boolean;
 }
 
 export interface ConArtistAction {

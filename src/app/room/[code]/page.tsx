@@ -25,6 +25,7 @@ import { DayPhaseView } from '@/components/game/DayPhaseView';
 import { VotingPhaseView } from '@/components/game/VotingPhaseView';
 import { GameEndedView } from '@/components/game/GameEndedView';
 import { useWebRTCMesh } from '@/hooks/useWebRTCMesh';
+import { useBotOrchestrator } from '@/hooks/useBotOrchestrator';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import {
   areAllNightActionsSubmitted,
@@ -35,6 +36,7 @@ import {
 } from '@/lib/gameEngine';
 import { normalizeGameMode } from '@/lib/roles';
 import {
+  addBotPlayer,
   joinRoom,
   kickPlayer,
   leaveRoom,
@@ -184,7 +186,11 @@ export default function RoomPage({ params }: RoomPageProps) {
   }, [playerId, room]);
 
   const sortedPlayers = useMemo(() => (room ? getSortedPlayers(room.players) : []), [room]);
-  const peerIds = useMemo(() => sortedPlayers.map((p) => p.id), [sortedPlayers]);
+  // Exclude AI bots from WebRTC signaling mesh so peers only connect to real human clients
+  const humanPeerIds = useMemo(
+    () => sortedPlayers.filter((p) => !p.isBot).map((p) => p.id),
+    [sortedPlayers]
+  );
 
   // Strict phase & silence permissions for Mic & Chat
   const permissions = useMemo(
@@ -196,8 +202,15 @@ export default function RoomPage({ params }: RoomPageProps) {
   const rtc = useWebRTCMesh({
     roomCode: code,
     playerId: currentPlayer ? currentPlayer.id : null,
-    peerIds: currentPlayer ? peerIds : [],
+    peerIds: currentPlayer ? humanPeerIds : [],
     canUseMic: permissions.canUseMic,
+  });
+
+  // Host-only automated AI Bot controller (Night actions, Day Gemini chat, Voting)
+  useBotOrchestrator({
+    room,
+    currentPlayerId: currentPlayer?.id ?? null,
+    messages,
   });
 
   // Synchronized countdown ticker
@@ -316,6 +329,11 @@ export default function RoomPage({ params }: RoomPageProps) {
     },
     [currentPlayer, room]
   );
+
+  const handleAddBot = useCallback(async () => {
+    if (!room || !currentPlayer) return;
+    await addBotPlayer(room.code, currentPlayer.id);
+  }, [currentPlayer, room]);
 
   const handleStartGame = useCallback(async () => {
     if (!room || !currentPlayer) return;
@@ -670,6 +688,7 @@ export default function RoomPage({ params }: RoomPageProps) {
             currentPlayerId={currentPlayer.id}
             onUpdateSettings={handleUpdateSettings}
             onUpdateMode={handleUpdateMode}
+            onAddBot={handleAddBot}
             onStartGame={handleStartGame}
             onKickPlayer={handleKickPlayer}
           />

@@ -12,6 +12,13 @@ import {
   resolveNight,
   resolveVoting,
 } from '../gameEngine.ts';
+import {
+  CLASSIC_BOT_NAMES,
+  GIRLS_BOT_NAMES,
+  decideBotNightAction,
+  decideBotVote,
+  pickNextBotName,
+} from '../bots.ts';
 import type { Player, RoleType, RoomDoc } from '../../types/game.ts';
 
 function makePlayer(id: string, name: string, role: RoleType, isAlive = true, joinedAt = 1): Player {
@@ -366,5 +373,41 @@ describe('PABLO Game Engine', () => {
     );
     assert.equal(girlsWin.winner, 'town');
     assert.equal(girlsWin.winReason?.includes('عصابة هالكوتي'), true);
+  });
+
+  it('AI Bots pick mode-matched Arabic names, obey night rules, and vote logically', () => {
+    const classicName = pickNextBotName('classic', {}, () => 0);
+    const girlsName = pickNextBotName('girls', {}, () => 0);
+    assert.equal(CLASSIC_BOT_NAMES.includes(classicName), true);
+    assert.equal(GIRLS_BOT_NAMES.includes(girlsName), true);
+
+    const botRightHand = { ...makePlayer('b2', 'غندورة', 'right_hand'), isBot: true };
+    const botDetective = {
+      ...makePlayer('b4', 'الكشّافة', 'detective'),
+      isBot: true,
+      detectiveNotes: [{ round: 1, targetId: 'p1', targetName: 'ريم', isGang: true }],
+    };
+
+    const room = makeRoom(
+      [
+        makePlayer('p1', 'ريم', 'pablo'),
+        botRightHand,
+        makePlayer('p3', 'نورة', 'doctor'),
+        botDetective,
+        makePlayer('p5', 'لمى', 'citizen'),
+      ],
+      { mode: 'girls', lastSilencedPlayerId: 'p3' }
+    );
+
+    // Right Hand bot must NOT silence lastSilencedPlayerId ('p3') or self ('b2')
+    const rhDecision = decideBotNightAction(room, botRightHand, () => 0);
+    assert.equal(rhDecision?.type, 'right_hand');
+    assert.notEqual(rhDecision?.targetId, 'p3');
+    assert.notEqual(rhDecision?.targetId, 'b2');
+
+    // Detective bot votes directly for confirmed living Gang member ('p1')
+    room.status = 'voting';
+    const voteChoice = decideBotVote(room, botDetective, [], () => 0.5);
+    assert.equal(voteChoice, 'p1');
   });
 });
