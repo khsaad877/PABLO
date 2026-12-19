@@ -34,7 +34,7 @@ export function BottomControlBar({
   const micLocked = !permissions.canUseMic;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#C9A24B]/25 bg-[#0E1318]/95 backdrop-blur-md safe-bottom">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--theme-border-accent)] bg-[var(--theme-bg)]/95 backdrop-blur-md safe-bottom">
       <div className="mx-auto max-w-3xl px-3 pt-2">
         {permissions.lockReason && (
           <div
@@ -60,7 +60,7 @@ export function BottomControlBar({
                 ? 'cursor-not-allowed border-[#B91C1C]/35 bg-[#1B1316] text-[#94A3B8] opacity-75'
                 : isMicEnabled
                   ? 'border-[#10B981]/60 bg-[#065F46]/35 text-[#6EE7B7] hover:bg-[#065F46]/50'
-                  : 'border-[#2B3948] bg-[#161F2A] text-[#F4EFE6] hover:border-[#C9A24B]/50'
+                  : 'border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text)] hover:border-[var(--theme-border-accent)]'
             }`}
           >
             {micLocked ? (
@@ -88,8 +88,8 @@ export function BottomControlBar({
             disabled={isRequestingMedia}
             className={`flex items-center justify-center gap-2 rounded-2xl border py-2.5 text-xs font-extrabold transition ${
               isCamEnabled
-                ? 'border-[#C9A24B]/60 bg-[#C9A24B]/20 text-[#F3DA94]'
-                : 'border-[#2B3948] bg-[#161F2A] text-[#F4EFE6] hover:border-[#C9A24B]/50'
+                ? 'border-[var(--theme-accent)] bg-[var(--theme-accent-bg)] text-[var(--theme-accent-soft)]'
+                : 'border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text)] hover:border-[var(--theme-border-accent)]'
             }`}
           >
             {isCamEnabled ? (
@@ -99,7 +99,7 @@ export function BottomControlBar({
               </>
             ) : (
               <>
-                <VideoOff className="h-4 w-4 text-[#9BA7B4]" />
+                <VideoOff className="h-4 w-4 text-[var(--theme-text-muted)]" />
                 <span>فتح الكاميرا</span>
               </>
             )}
@@ -109,12 +109,12 @@ export function BottomControlBar({
           <button
             type="button"
             onClick={onToggleChat}
-            className="relative flex items-center justify-center gap-2 rounded-2xl border border-[#2B3948] bg-[#161F2A] py-2.5 text-xs font-extrabold text-[#F4EFE6] transition hover:border-[#C9A24B]/60"
+            className="relative flex items-center justify-center gap-2 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] py-2.5 text-xs font-extrabold text-[var(--theme-text)] transition hover:border-[var(--theme-border-accent)]"
           >
-            <MessageSquare className="h-4 w-4 text-[#C9A24B]" />
+            <MessageSquare className="h-4 w-4 text-[var(--theme-accent)]" />
             <span>الشات</span>
             {unreadCount > 0 && (
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#B91C1C] px-1.5 text-[10px] font-extrabold text-[#F4EFE6] shadow-sm">
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#B91C1C] px-1.5 text-[10px] font-extrabold text-white shadow-sm">
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}

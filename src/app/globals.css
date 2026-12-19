@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-pablo-bg: #0E1318;
-  --color-pablo-navy: #131A22;
-  --color-pablo-surface: #18212C;
-  --color-pablo-elevated: #1E2936;
-  --color-pablo-border: #2B3948;
-  --color-pablo-cream: #F4EFE6;
-  --color-pablo-muted: #9BA7B4;
-  --color-pablo-crimson: #8B1E24;
-  --color-pablo-red: #B91C1C;
-  --color-pablo-gold: #C9A24B;
-  --color-pablo-gold-light: #E2C375;
+  --color-pablo-bg: var(--theme-bg);
+  --color-pablo-navy: var(--theme-bg-secondary);
+  --color-pablo-surface: var(--theme-surface);
+  --color-pablo-elevated: var(--theme-surface-elevated);
+  --color-pablo-border: var(--theme-border);
+  --color-pablo-cream: var(--theme-text);
+  --color-pablo-muted: var(--theme-text-muted);
+  --color-pablo-crimson: var(--theme-primary);
+  --color-pablo-red: var(--theme-primary-end);
+  --color-pablo-gold: var(--theme-accent);
+  --color-pablo-gold-light: var(--theme-accent-soft);
   --color-pablo-teal: #1D6E73;
   --color-pablo-slate-blue: #274C6B;
   --color-pablo-emerald: #10B981;
@@ -20,15 +20,137 @@
   --font-display: "Cairo", "Tajawal", system-ui, sans-serif;
 }
 
-:root {
+/* 1. Default Theme: كلاسيك بابلو (Pablo Classic) */
+:root,
+[data-theme="classic"] {
   color-scheme: dark;
-  --bg-primary: #0E1318;
-  --bg-secondary: #131A22;
-  --surface-card: #17202A;
-  --text-cream: #F4EFE6;
-  --accent-crimson: #8B1E24;
-  --accent-red: #B91C1C;
-  --accent-gold: #C9A24B;
+  --theme-bg: #0E1318;
+  --theme-bg-secondary: #131A22;
+  --theme-surface: #18212C;
+  --theme-surface-elevated: #1E2936;
+  --theme-input-bg: #0E1318;
+  --theme-border: #2B3948;
+  --theme-border-accent: rgba(201, 162, 75, 0.32);
+  --theme-text: #F4EFE6;
+  --theme-text-muted: #9BA7B4;
+  --theme-accent: #C9A24B;
+  --theme-accent-soft: #E5C878;
+  --theme-accent-text: #0E1318;
+  --theme-accent-bg: rgba(201, 162, 75, 0.16);
+  --theme-primary: #8B1E24;
+  --theme-primary-end: #B91C1C;
+  --theme-primary-text: #F4EFE6;
+  --theme-card-top: rgba(26, 36, 48, 0.94);
+  --theme-card-bottom: rgba(19, 26, 34, 0.98);
+  --theme-glow-1: rgba(139, 30, 36, 0.22);
+  --theme-glow-2: rgba(201, 162, 75, 0.11);
+  --theme-pinstripe: rgba(244, 239, 230, 0.016);
+  --theme-shimmer-1: #F4E1A6;
+  --theme-shimmer-2: #C9A24B;
+  --theme-shimmer-3: #A67E2E;
+  --theme-chat-me-bg: rgba(139, 30, 36, 0.72);
+  --theme-chat-me-border: rgba(201, 162, 75, 0.4);
+  --theme-chat-other-bg: #1B2532;
+  --theme-scroll-thumb: rgba(201, 162, 75, 0.30);
+}
+
+/* 2. ليلي / نوير (Midnight Noir) */
+[data-theme="noir"] {
+  color-scheme: dark;
+  --theme-bg: #070709;
+  --theme-bg-secondary: #0D0E12;
+  --theme-surface: #13151C;
+  --theme-surface-elevated: #1B1E28;
+  --theme-input-bg: #090A0D;
+  --theme-border: #262A36;
+  --theme-border-accent: rgba(220, 38, 38, 0.42);
+  --theme-text: #F1F5F9;
+  --theme-text-muted: #94A3B8;
+  --theme-accent: #EF4444;
+  --theme-accent-soft: #E2E8F0;
+  --theme-accent-text: #FFFFFF;
+  --theme-accent-bg: rgba(220, 38, 38, 0.18);
+  --theme-primary: #991B1B;
+  --theme-primary-end: #DC2626;
+  --theme-primary-text: #F8FAFC;
+  --theme-card-top: rgba(21, 24, 33, 0.95);
+  --theme-card-bottom: rgba(12, 13, 18, 0.98);
+  --theme-glow-1: rgba(220, 38, 38, 0.20);
+  --theme-glow-2: rgba(148, 163, 184, 0.08);
+  --theme-pinstripe: rgba(241, 245, 249, 0.015);
+  --theme-shimmer-1: #FFFFFF;
+  --theme-shimmer-2: #E2E8F0;
+  --theme-shimmer-3: #EF4444;
+  --theme-chat-me-bg: rgba(185, 28, 28, 0.78);
+  --theme-chat-me-border: rgba(248, 113, 113, 0.45);
+  --theme-chat-other-bg: #171A23;
+  --theme-scroll-thumb: rgba(220, 38, 38, 0.36);
+}
+
+/* 3. الذهبي الملكي (Royal Gold) */
+[data-theme="royal"] {
+  color-scheme: dark;
+  --theme-bg: #14110D;
+  --theme-bg-secondary: #1B1610;
+  --theme-surface: #231C14;
+  --theme-surface-elevated: #2D2419;
+  --theme-input-bg: #120F0B;
+  --theme-border: #3F3323;
+  --theme-border-accent: rgba(212, 175, 55, 0.45);
+  --theme-text: #FAF3E3;
+  --theme-text-muted: #C2B59D;
+  --theme-accent: #D4AF37;
+  --theme-accent-soft: #F3D97C;
+  --theme-accent-text: #14110D;
+  --theme-accent-bg: rgba(212, 175, 55, 0.2);
+  --theme-primary: #B48A1E;
+  --theme-primary-end: #D4AF37;
+  --theme-primary-text: #14110D;
+  --theme-card-top: rgba(38, 31, 22, 0.95);
+  --theme-card-bottom: rgba(24, 19, 14, 0.98);
+  --theme-glow-1: rgba(212, 175, 55, 0.20);
+  --theme-glow-2: rgba(161, 98, 7, 0.14);
+  --theme-pinstripe: rgba(250, 243, 227, 0.018);
+  --theme-shimmer-1: #FFF2C2;
+  --theme-shimmer-2: #D4AF37;
+  --theme-shimmer-3: #9C7818;
+  --theme-chat-me-bg: rgba(180, 138, 30, 0.48);
+  --theme-chat-me-border: rgba(212, 175, 55, 0.55);
+  --theme-chat-other-bg: #272017;
+  --theme-scroll-thumb: rgba(212, 175, 55, 0.40);
+}
+
+/* 4. أزرق بارد (Cartel Slate) */
+[data-theme="slate"] {
+  color-scheme: dark;
+  --theme-bg: #0B1528;
+  --theme-bg-secondary: #0F1D36;
+  --theme-surface: #132544;
+  --theme-surface-elevated: #1A3159;
+  --theme-input-bg: #0A1324;
+  --theme-border: #25406E;
+  --theme-border-accent: rgba(56, 189, 248, 0.4);
+  --theme-text: #F0F7FF;
+  --theme-text-muted: #93B1D1;
+  --theme-accent: #38BDF8;
+  --theme-accent-soft: #7DD3FC;
+  --theme-accent-text: #071324;
+  --theme-accent-bg: rgba(56, 189, 248, 0.17);
+  --theme-primary: #0369A1;
+  --theme-primary-end: #0EA5E9;
+  --theme-primary-text: #F0F7FF;
+  --theme-card-top: rgba(22, 41, 74, 0.94);
+  --theme-card-bottom: rgba(14, 27, 50, 0.98);
+  --theme-glow-1: rgba(56, 189, 248, 0.19);
+  --theme-glow-2: rgba(14, 116, 144, 0.16);
+  --theme-pinstripe: rgba(240, 247, 255, 0.018);
+  --theme-shimmer-1: #E0F2FE;
+  --theme-shimmer-2: #38BDF8;
+  --theme-shimmer-3: #0284C7;
+  --theme-chat-me-bg: rgba(2, 132, 199, 0.58);
+  --theme-chat-me-border: rgba(56, 189, 248, 0.5);
+  --theme-chat-other-bg: #162B4E;
+  --theme-scroll-thumb: rgba(56, 189, 248, 0.36);
 }
 
 * {
@@ -39,39 +161,40 @@
 html,
 body {
   min-height: 100dvh;
-  background-color: #0E1318;
-  color: #F4EFE6;
+  background-color: var(--theme-bg);
+  color: var(--theme-text);
   font-family: "Cairo", "Tajawal", system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
 /* Tailored cartel pinstripe + moody velvet vignette */
 .cartel-backdrop {
-  background-color: #0E1318;
+  background-color: var(--theme-bg);
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(139, 30, 36, 0.22), transparent 65%),
-    radial-gradient(ellipse 60% 45% at 85% 15%, rgba(201, 162, 75, 0.10), transparent 60%),
+    radial-gradient(ellipse 80% 50% at 50% -10%, var(--theme-glow-1), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 85% 15%, var(--theme-glow-2), transparent 60%),
     repeating-linear-gradient(
       90deg,
-      rgba(244, 239, 230, 0.014) 0px,
-      rgba(244, 239, 230, 0.014) 1px,
+      var(--theme-pinstripe) 0px,
+      var(--theme-pinstripe) 1px,
       transparent 1px,
       transparent 28px
     );
 }
 
 .cartel-card {
-  background: linear-gradient(180deg, rgba(26, 36, 48, 0.94) 0%, rgba(19, 26, 34, 0.98) 100%);
-  border: 1px solid rgba(201, 162, 75, 0.2);
+  background: linear-gradient(180deg, var(--theme-card-top) 0%, var(--theme-card-bottom) 100%);
+  border: 1px solid var(--theme-border-accent);
   box-shadow:
     0 12px 32px -12px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(244, 239, 230, 0.05);
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .cartel-card-crimson {
   background: linear-gradient(180deg, rgba(50, 16, 20, 0.92) 0%, rgba(24, 15, 19, 0.98) 100%);
-  border: 1px solid rgba(185, 28, 28, 0.42);
+  border: 1px solid rgba(185, 28, 28, 0.45);
   box-shadow: 0 12px 32px -12px rgba(139, 30, 36, 0.45);
 }
 
@@ -85,29 +208,56 @@ body {
   border: 1px solid rgba(16, 185, 129, 0.36);
 }
 
+.theme-btn-primary {
+  background: linear-gradient(270deg, var(--theme-primary) 0%, var(--theme-primary-end) 100%);
+  color: var(--theme-primary-text);
+}
+
+.theme-btn-accent {
+  background: linear-gradient(270deg, var(--theme-accent) 0%, var(--theme-accent-soft) 100%);
+  color: var(--theme-accent-text);
+}
+
+.theme-chat-me {
+  background-color: var(--theme-chat-me-bg);
+  border: 1px solid var(--theme-chat-me-border);
+  color: var(--theme-text);
+}
+
+.theme-chat-other {
+  background-color: var(--theme-chat-other-bg);
+  border: 1px solid var(--theme-border);
+  color: var(--theme-text);
+}
+
 .gold-shimmer-text {
-  background: linear-gradient(135deg, #F4E1A6 0%, #C9A24B 52%, #A67E2E 100%);
+  background: linear-gradient(
+    135deg,
+    var(--theme-shimmer-1) 0%,
+    var(--theme-shimmer-2) 52%,
+    var(--theme-shimmer-3) 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .sealed-dossier-pattern {
-  background-color: #131A22;
+  background-color: var(--theme-bg-secondary);
   background-image:
     repeating-linear-gradient(
       45deg,
-      rgba(201, 162, 75, 0.05) 0px,
-      rgba(201, 162, 75, 0.05) 2px,
+      var(--theme-accent-bg) 0px,
+      var(--theme-accent-bg) 2px,
       transparent 2px,
       transparent 14px
     ),
-    radial-gradient(circle at 50% 50%, rgba(139, 30, 36, 0.14), transparent 70%);
+    radial-gradient(circle at 50% 50%, var(--theme-glow-1), transparent 70%);
 }
 
 @keyframes speaking-pulse {
   0%, 100% {
-    box-shadow: 0 0 0 2px rgba(201, 162, 75, 0.85), 0 0 14px rgba(201, 162, 75, 0.4);
+    box-shadow: 0 0 0 2px var(--theme-accent), 0 0 14px var(--theme-accent-bg);
   }
   50% {
     box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.95), 0 0 20px rgba(16, 185, 129, 0.55);
@@ -125,16 +275,16 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(14, 19, 24, 0.6);
+  background: rgba(0, 0, 0, 0.25);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(201, 162, 75, 0.28);
+  background: var(--theme-scroll-thumb);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(201, 162, 75, 0.48);
+  background: var(--theme-accent);
 }
 
 .safe-bottom {

@@ -9,6 +9,7 @@ import {
   query,
   runTransaction,
   setDoc,
+  updateDoc,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { getDb } from '@/lib/firebase';
@@ -102,6 +103,7 @@ export async function createRoom(rawHostName: string, playerId: string): Promise
     eliminatedRound: null,
     eliminatedBy: null,
     detectiveNotes: [],
+    isCameraOn: false,
   };
 
   const newRoom: RoomDoc = {
@@ -199,6 +201,7 @@ export async function joinRoom(
       eliminatedRound: null,
       eliminatedBy: null,
       detectiveNotes: [],
+      isCameraOn: false,
     };
 
     const nextRoom: RoomDoc = {
@@ -914,6 +917,20 @@ export async function resetRoomToLobby(code: string, hostId: string): Promise<vo
       text: '🔄 عادت الغرفة إلى اللوبي! استعدوا لجولة جديدة من بابلو.',
     },
   ]);
+}
+
+export async function updatePlayerCameraState(
+  code: string,
+  playerId: string,
+  isCameraOn: boolean
+): Promise<void> {
+  try {
+    await updateDoc(roomRef(code), {
+      [`players.${playerId}.isCameraOn`]: isCameraOn,
+    });
+  } catch {
+    // Ignore transient errors if player already left the room
+  }
 }
 
 export async function sendChatMessage(

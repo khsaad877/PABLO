@@ -6,6 +6,7 @@ import '@fontsource/cairo/800.css';
 import '@fontsource/tajawal/400.css';
 import '@fontsource/tajawal/500.css';
 import '@fontsource/tajawal/700.css';
+import { ThemeProvider } from '@/components/ThemeProvider';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -38,15 +39,20 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('pablo_theme_v1');if(t==='classic'||t==='noir'||t==='royal'||t==='slate'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='classic';}}catch(e){document.documentElement.dataset.theme='classic';}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ar" dir="rtl" className="dark">
-      <body className="cartel-backdrop min-h-dvh text-[#F4EFE6] antialiased selection:bg-[#8B1E24] selection:text-[#F4EFE6]">
-        {children}
+    <html lang="ar" dir="rtl" className="dark" data-theme="classic" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="cartel-backdrop min-h-dvh text-[var(--theme-text)] antialiased selection:bg-[var(--theme-primary)] selection:text-[var(--theme-primary-text)]">
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { getMinimumPlayers, getSortedPlayers } from '@/lib/gameEngine';
+import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import type { GameSettings, RoomDoc } from '@/types/game';
 
 interface LobbyViewProps {
@@ -106,13 +107,13 @@ export function LobbyView({
   return (
     <div className="space-y-4">
       {/* Room Invite Banner */}
-      <section className="cartel-card rounded-3xl p-4 sm:p-5">
+      <section className="cartel-card space-y-3 rounded-3xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-[11px] font-bold text-[#9BA7B4]">رمز الغرفة (شاركه مع أصدقائك)</div>
+            <div className="text-[11px] font-bold text-[var(--theme-text-muted)]">رمز الغرفة (شاركه مع أصدقائك)</div>
             <div
               dir="ltr"
-              className="mt-0.5 font-mono text-3xl font-black tracking-[0.25em] text-[#E5C878]"
+              className="mt-0.5 font-mono text-3xl font-black tracking-[0.25em] text-[var(--theme-accent-soft)]"
             >
               {room.code}
             </div>
@@ -121,7 +122,7 @@ export function LobbyView({
             <button
               type="button"
               onClick={handleCopyCode}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C9A24B]/45 bg-[#C9A24B]/15 px-3 py-2 text-xs font-bold text-[#F3DA94] transition hover:bg-[#C9A24B]/25"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)] px-3 py-2 text-xs font-bold text-[var(--theme-accent-soft)] transition hover:brightness-110"
             >
               {copiedCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               <span>{copiedCode ? 'تم النسخ' : 'نسخ الكود'}</span>
@@ -129,21 +130,24 @@ export function LobbyView({
             <button
               type="button"
               onClick={handleCopyInviteLink}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#2B3948] bg-[#0E1318] px-3 py-2 text-xs font-bold text-[#F4EFE6] transition hover:border-[#C9A24B]/50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)] px-3 py-2 text-xs font-bold text-[var(--theme-text)] transition hover:border-[var(--theme-border-accent)]"
             >
-              {copiedLink ? <Check className="h-3.5 w-3.5 text-[#10B981]" /> : <Link2 className="h-3.5 w-3.5 text-[#C9A24B]" />}
+              {copiedLink ? <Check className="h-3.5 w-3.5 text-[#10B981]" /> : <Link2 className="h-3.5 w-3.5 text-[var(--theme-accent)]" />}
               <span>{copiedLink ? 'نُسخ الرابط' : 'رابط دعوة'}</span>
             </button>
           </div>
         </div>
+
+        {/* Accessible Personal Theme Switcher inside the Lobby */}
+        <ThemeSwitcher variant="lobby" />
       </section>
 
       {/* Players Roster */}
       <section className="cartel-card rounded-3xl p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Users className="h-4.5 w-4.5 text-[#C9A24B]" />
-            <h2 className="text-sm font-extrabold text-[#F4EFE6]">
+            <Users className="h-4.5 w-4.5 text-[var(--theme-accent)]" />
+            <h2 className="text-sm font-extrabold text-[var(--theme-text)]">
               اللاعبون في اللوبي ({players.length})
             </h2>
           </div>
@@ -151,7 +155,7 @@ export function LobbyView({
             className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
               canStart
                 ? 'border-[#10B981]/50 bg-[#065F46]/30 text-[#6EE7B7]'
-                : 'border-[#C9A24B]/45 bg-[#2A2011] text-[#F3DA94]'
+                : 'border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)] text-[var(--theme-accent-soft)]'
             }`}
           >
             الحد الأدنى: {minPlayers} لاعبين
@@ -167,22 +171,22 @@ export function LobbyView({
                 key={p.id}
                 className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 ${
                   pIsMe
-                    ? 'border-[#C9A24B]/50 bg-[#221E15]/80'
-                    : 'border-[#2B3948] bg-[#111821]'
+                    ? 'border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)]'
+                    : 'border-[var(--theme-border)] bg-[var(--theme-input-bg)]/85'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  {pIsHost && <Crown className="h-3.5 w-3.5 shrink-0 text-[#E5C878]" />}
-                  <span className="truncate text-xs font-bold text-[#F4EFE6]">
+                  {pIsHost && <Crown className="h-3.5 w-3.5 shrink-0 text-[var(--theme-accent-soft)]" />}
+                  <span className="truncate text-xs font-bold text-[var(--theme-text)]">
                     {p.name}
-                    {pIsMe && <span className="mr-1 text-[10px] text-[#C9A24B]">(أنت)</span>}
+                    {pIsMe && <span className="mr-1 text-[10px] text-[var(--theme-accent-soft)]">(أنت)</span>}
                   </span>
                 </div>
                 {isHost && !pIsMe && (
                   <button
                     type="button"
                     onClick={() => void onKickPlayer(p.id)}
-                    className="rounded-lg p-1 text-[#9BA7B4] transition hover:bg-[#3B1115] hover:text-[#FCA5A5]"
+                    className="rounded-lg p-1 text-[var(--theme-text-muted)] transition hover:bg-[#3B1115] hover:text-[#FCA5A5]"
                     title="استبعاد اللاعب"
                     aria-label={`استبعاد ${p.name}`}
                   >
@@ -371,7 +375,7 @@ export function LobbyView({
           type="button"
           disabled={!canStart || starting}
           onClick={() => void handleStart()}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#8B1E24] via-[#A91D22] to-[#B91C1C] py-4 text-base font-extrabold text-[#F4EFE6] shadow-xl transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+          className="theme-btn-primary flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-base font-extrabold shadow-xl transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {starting ? (
             <>
@@ -433,21 +437,21 @@ function SettingToggle({
       aria-checked={checked}
       className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-right transition ${
         checked
-          ? 'border-[#C9A24B]/35 bg-[#151F2B]'
-          : 'border-[#2B3948]/80 bg-[#0E1318]/75 opacity-80'
-      } ${disabled ? 'cursor-default' : 'hover:border-[#C9A24B]/60'}`}
+          ? 'border-[var(--theme-border-accent)] bg-[var(--theme-surface)]'
+          : 'border-[var(--theme-border)] bg-[var(--theme-input-bg)]/80 opacity-80'
+      } ${disabled ? 'cursor-default' : 'hover:border-[var(--theme-accent)]'}`}
     >
       <div className="min-w-0">
-        <div className="text-xs font-extrabold text-[#F4EFE6]">{title}</div>
-        <div className="mt-0.5 text-[10px] text-[#9BA7B4]">{subtitle}</div>
+        <div className="text-xs font-extrabold text-[var(--theme-text)]">{title}</div>
+        <div className="mt-0.5 text-[10px] text-[var(--theme-text-muted)]">{subtitle}</div>
       </div>
       <div
         className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-          checked ? activeTrack : 'bg-[#2B3948]'
+          checked ? activeTrack : 'bg-[var(--theme-border)]'
         }`}
       >
         <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-[#F4EFE6] shadow-sm transition-transform ${
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
             checked ? 'left-0.5' : 'right-0.5'
           }`}
         />

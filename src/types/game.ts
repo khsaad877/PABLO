@@ -43,6 +43,7 @@ export interface Player {
   eliminatedRound: number | null;
   eliminatedBy: 'night' | 'vote' | null;
   detectiveNotes: DetectiveResult[];
+  isCameraOn?: boolean;
 }
 
 export interface ConArtistAction {

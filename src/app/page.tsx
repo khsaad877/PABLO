@@ -15,6 +15,7 @@ import {
 import { PabloBrandLogo } from '@/components/PabloBrandLogo';
 import { RulesGuideContent, RulesModal } from '@/components/RulesModal';
 import { FirebaseSetupBanner } from '@/components/FirebaseSetupBanner';
+import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import { normalizeRoomCode } from '@/lib/gameEngine';
 import { createRoom, joinRoom } from '@/lib/roomService';
@@ -105,19 +106,22 @@ function HomeContent() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 pb-12 pt-8 sm:px-6">
       {/* Top quick-action bar */}
-      <div className="mb-4 flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C9A24B]/30 bg-[#131A22]/80 px-3 py-1 text-[11px] font-bold text-[#E5C878]">
-          <Sparkles className="h-3.5 w-3.5" />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-border-accent)] bg-[var(--theme-bg-secondary)]/85 px-3 py-1 text-[11px] font-bold text-[var(--theme-accent-soft)]">
+          <Sparkles className="h-3.5 w-3.5 text-[var(--theme-accent)]" />
           مزامنة سحابية + صوت وفيديو
         </span>
-        <button
-          type="button"
-          onClick={() => setRulesOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#2B3948] bg-[#131A22]/90 px-3 py-1.5 text-xs font-bold text-[#F4EFE6] transition hover:border-[#C9A24B]/60 hover:text-[#E5C878]"
-        >
-          <BookOpen className="h-3.5 w-3.5 text-[#C9A24B]" />
-          دليل الأدوار والتعليمات
-        </button>
+        <div className="flex items-center gap-2">
+          <ThemeSwitcher variant="pill" />
+          <button
+            type="button"
+            onClick={() => setRulesOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)]/90 px-3 py-1.5 text-xs font-bold text-[var(--theme-text)] transition hover:border-[var(--theme-border-accent)] hover:text-[var(--theme-accent-soft)]"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-[var(--theme-accent)]" />
+            دليل الأدوار والتعليمات
+          </button>
+        </div>
       </div>
 
       {/* Hero Branding */}
@@ -132,16 +136,16 @@ function HomeContent() {
         {savedSession && (
           <div className="cartel-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#C9A24B]/40 bg-[#C9A24B]/15 text-[#E5C878]">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)] text-[var(--theme-accent-soft)]">
                 <RotateCcw className="h-4 w-4" />
               </div>
               <div className="text-xs">
-                <div className="font-bold text-[#F4EFE6]">
+                <div className="font-bold text-[var(--theme-text)]">
                   جلستك السابقة جاهزة ({savedSession.playerName})
                 </div>
-                <div className="text-[#9BA7B4]">
+                <div className="text-[var(--theme-text-muted)]">
                   الغرفة:{' '}
-                  <span className="font-mono font-bold text-[#E5C878]" dir="ltr">
+                  <span className="font-mono font-bold text-[var(--theme-accent-soft)]" dir="ltr">
                     {savedSession.roomCode}
                   </span>
                 </div>
@@ -151,14 +155,14 @@ function HomeContent() {
               <button
                 type="button"
                 onClick={handleDismissSaved}
-                className="rounded-lg border border-[#2B3948] px-2.5 py-1.5 text-xs font-semibold text-[#9BA7B4] transition hover:text-[#F4EFE6]"
+                className="rounded-lg border border-[var(--theme-border)] px-2.5 py-1.5 text-xs font-semibold text-[var(--theme-text-muted)] transition hover:text-[var(--theme-text)]"
               >
                 إلغاء
               </button>
               <button
                 type="button"
                 onClick={handleRejoin}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#C9A24B] px-3 py-1.5 text-xs font-extrabold text-[#0E1318] transition hover:brightness-110"
+                className="theme-btn-accent inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition hover:brightness-110"
               >
                 <span>العودة للغرفة</span>
                 <ArrowLeft className="h-3.5 w-3.5" />
@@ -169,7 +173,7 @@ function HomeContent() {
 
         {/* Create / Join Card */}
         <section className="cartel-card rounded-3xl p-5 sm:p-6">
-          <div className="mb-5 grid grid-cols-2 gap-2 rounded-2xl border border-[#2B3948] bg-[#0E1318]/90 p-1.5">
+          <div className="mb-5 grid grid-cols-2 gap-2 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)]/90 p-1.5">
             <button
               type="button"
               onClick={() => {
@@ -178,8 +182,8 @@ function HomeContent() {
               }}
               className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition ${
                 mode === 'create'
-                  ? 'bg-gradient-to-l from-[#8B1E24] to-[#B91C1C] text-[#F4EFE6] shadow-md'
-                  : 'text-[#9BA7B4] hover:text-[#F4EFE6]'
+                  ? 'theme-btn-primary shadow-md'
+                  : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
               }`}
             >
               <PlusCircle className="h-4 w-4" />
@@ -193,8 +197,8 @@ function HomeContent() {
               }}
               className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition ${
                 mode === 'join'
-                  ? 'bg-gradient-to-l from-[#C9A24B] to-[#A67E2E] text-[#0E1318] shadow-md'
-                  : 'text-[#9BA7B4] hover:text-[#F4EFE6]'
+                  ? 'theme-btn-accent shadow-md'
+                  : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
               }`}
             >
               <DoorOpen className="h-4 w-4" />
@@ -206,7 +210,7 @@ function HomeContent() {
             <div>
               <label
                 htmlFor="displayName"
-                className="mb-1.5 block text-xs font-bold text-[#D8D3C8]"
+                className="mb-1.5 block text-xs font-bold text-[var(--theme-text)]"
               >
                 اسمك في اللعبة
               </label>
@@ -218,7 +222,7 @@ function HomeContent() {
                 maxLength={20}
                 placeholder="مثال: أبو فهد، سارة، المحقق..."
                 autoComplete="nickname"
-                className="w-full rounded-xl border border-[#2B3948] bg-[#0E1318] px-4 py-3 text-sm font-semibold text-[#F4EFE6] placeholder-[#6B7785] outline-none transition focus:border-[#C9A24B] focus:ring-2 focus:ring-[#C9A24B]/20"
+                className="w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)] px-4 py-3 text-sm font-semibold text-[var(--theme-text)] placeholder-[var(--theme-text-muted)]/60 outline-none transition focus:border-[var(--theme-accent)] focus:ring-2 focus:ring-[var(--theme-accent-bg)]"
               />
             </div>
 
@@ -226,7 +230,7 @@ function HomeContent() {
               <div>
                 <label
                   htmlFor="roomCode"
-                  className="mb-1.5 block text-xs font-bold text-[#D8D3C8]"
+                  className="mb-1.5 block text-xs font-bold text-[var(--theme-text)]"
                 >
                   رمز الغرفة (Room Code)
                 </label>
@@ -238,7 +242,7 @@ function HomeContent() {
                   onChange={(e) => setRoomCode(normalizeRoomCode(e.target.value))}
                   maxLength={8}
                   placeholder="EX: P4BL09"
-                  className="w-full rounded-xl border border-[#2B3948] bg-[#0E1318] px-4 py-3 text-center font-mono text-lg font-extrabold tracking-[0.3em] text-[#E5C878] placeholder-[#526070] outline-none transition focus:border-[#C9A24B] focus:ring-2 focus:ring-[#C9A24B]/20"
+                  className="w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)] px-4 py-3 text-center font-mono text-lg font-extrabold tracking-[0.3em] text-[var(--theme-accent-soft)] placeholder-[var(--theme-text-muted)]/45 outline-none transition focus:border-[var(--theme-accent)] focus:ring-2 focus:ring-[var(--theme-accent-bg)]"
                 />
               </div>
             )}
@@ -257,8 +261,8 @@ function HomeContent() {
               disabled={isSubmitting}
               className={`flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold shadow-lg transition active:scale-[0.99] disabled:opacity-60 ${
                 mode === 'create'
-                  ? 'bg-gradient-to-l from-[#8B1E24] via-[#A91D22] to-[#B91C1C] text-[#F4EFE6] hover:brightness-110'
-                  : 'bg-gradient-to-l from-[#C9A24B] to-[#E2C375] text-[#0E1318] hover:brightness-105'
+                  ? 'theme-btn-primary hover:brightness-110'
+                  : 'theme-btn-accent hover:brightness-105'
               }`}
             >
               {isSubmitting ? (
@@ -285,12 +289,12 @@ function HomeContent() {
         <section className="cartel-card rounded-3xl p-5 sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#C9A24B]/40 bg-[#C9A24B]/15 text-[#E5C878]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)] text-[var(--theme-accent-soft)]">
                 <BookOpen className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-base font-extrabold text-[#F4EFE6]">دليل الأدوار والتعليمات</h2>
-                <p className="text-xs text-[#9BA7B4]">
+                <h2 className="text-base font-extrabold text-[var(--theme-text)]">دليل الأدوار والتعليمات</h2>
+                <p className="text-xs text-[var(--theme-text-muted)]">
                   تعرّف على كل دور، فريقه، وقدراته الليلية قبل بدء الجولة
                 </p>
               </div>

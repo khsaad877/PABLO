@@ -40,24 +40,24 @@ export function SecretRoleCard({ player, allPlayers }: SecretRoleCardProps) {
         className={`w-full rounded-2xl border text-right transition-all duration-300 active:scale-[0.995] ${
           revealed
             ? `${style.cardGlow} p-4 shadow-xl`
-            : 'sealed-dossier-pattern border-[#C9A24B]/35 p-3.5 hover:border-[#C9A24B]/60'
+            : 'sealed-dossier-pattern border-[var(--theme-border-accent)] p-3.5 hover:border-[var(--theme-accent)]'
         }`}
         aria-expanded={revealed}
       >
         {!revealed ? (
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#C9A24B]/45 bg-[#131A22] text-[#E5C878]">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--theme-border-accent)] bg-[var(--theme-bg-secondary)] text-[var(--theme-accent-soft)]">
                 <Lock className="h-5 w-5" />
               </div>
               <div>
-                <div className="text-sm font-extrabold text-[#F4EFE6]">بطاقة دورك السري</div>
-                <div className="text-xs text-[#9BA7B4]">
+                <div className="text-sm font-extrabold text-[var(--theme-text)]">بطاقة دورك السري</div>
+                <div className="text-xs text-[var(--theme-text-muted)]">
                   اضغط لكشف دورك — تأكد أنه لا أحد ينظر لشاشتك
                 </div>
               </div>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#C9A24B]/45 bg-[#C9A24B]/15 px-3 py-1.5 text-xs font-bold text-[#E5C878]">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)] px-3 py-1.5 text-xs font-bold text-[var(--theme-accent-soft)]">
               <Eye className="h-3.5 w-3.5" />
               <span>كشف</span>
             </span>

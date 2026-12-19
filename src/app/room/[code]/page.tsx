@@ -13,6 +13,7 @@ import {
 import { PabloBrandLogo } from '@/components/PabloBrandLogo';
 import { RulesModal } from '@/components/RulesModal';
 import { FirebaseSetupBanner } from '@/components/FirebaseSetupBanner';
+import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { SecretRoleCard } from '@/components/game/SecretRoleCard';
 import { VideoGrid } from '@/components/game/VideoGrid';
 import { ChatDrawer } from '@/components/game/ChatDrawer';
@@ -548,7 +549,7 @@ export default function RoomPage({ params }: RoomPageProps) {
   return (
     <div className="min-h-dvh pb-36">
       {/* Sticky Compact Header */}
-      <header className="sticky top-0 z-30 border-b border-[#C9A24B]/20 bg-[#0E1318]/92 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[var(--theme-border-accent)] bg-[var(--theme-bg)]/92 backdrop-blur-md">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
           <PabloBrandLogo size="compact" />
 
@@ -561,15 +562,17 @@ export default function RoomPage({ params }: RoomPageProps) {
 
             <span
               dir="ltr"
-              className="hidden rounded-full border border-[#2B3948] bg-[#131A22] px-2.5 py-1 font-mono text-[11px] font-bold text-[#E5C878] sm:inline-block"
+              className="hidden rounded-full border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--theme-accent-soft)] sm:inline-block"
             >
               {room.code}
             </span>
 
+            <ThemeSwitcher variant="icon" />
+
             <button
               type="button"
               onClick={() => setRulesOpen(true)}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#2B3948] bg-[#131A22] text-[#C9A24B] transition hover:border-[#C9A24B]"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] text-[var(--theme-accent)] transition hover:border-[var(--theme-border-accent)]"
               title="دليل الأدوار والتعليمات"
               aria-label="دليل الأدوار والتعليمات"
             >
@@ -585,7 +588,7 @@ export default function RoomPage({ params }: RoomPageProps) {
                   setLeaveConfirmOpen(true);
                 }
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#2B3948] bg-[#131A22] text-[#9BA7B4] transition hover:border-[#B91C1C]/60 hover:text-[#FCA5A5]"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] text-[var(--theme-text-muted)] transition hover:border-[#B91C1C]/60 hover:text-[#FCA5A5]"
               title="مغادرة الغرفة"
               aria-label="مغادرة الغرفة"
             >

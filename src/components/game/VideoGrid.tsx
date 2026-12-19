@@ -45,25 +45,23 @@ function VideoTile({
   compact,
 }: VideoTileProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [hasLiveVideo, setHasLiveVideo] = useState(false);
+  const [hasLiveVideoTrack, setHasLiveVideoTrack] = useState(false);
 
+  // Track live video availability without rejecting temporarily-muted remote Safari tracks
   useEffect(() => {
     if (!stream) {
-      setHasLiveVideo(false);
+      setHasLiveVideoTrack(false);
       return;
     }
 
     const evaluateVideo = () => {
+      const videoTracks = stream.getVideoTracks();
       if (isLocal) {
-        setHasLiveVideo(
-          isLocalCamOn &&
-            stream.getVideoTracks().some((t) => t.readyState === 'live' && t.enabled)
+        setHasLiveVideoTrack(
+          isLocalCamOn && videoTracks.some((t) => t.readyState === 'live' && t.enabled)
         );
       } else {
-        setHasLiveVideo(
-          stream.getVideoTracks().some((t) => t.readyState === 'live' && t.enabled && !t.muted)
-        );
+        setHasLiveVideoTrack(videoTracks.some((t) => t.readyState === 'live' && t.enabled));
       }
     };
 
@@ -78,7 +76,7 @@ function VideoTile({
     stream.addEventListener('addtrack', evaluateVideo);
     stream.addEventListener('removetrack', evaluateVideo);
 
-    const interval = window.setInterval(evaluateVideo, 1000);
+    const interval = window.setInterval(evaluateVideo, 800);
 
     return () => {
       window.clearInterval(interval);
@@ -92,46 +90,75 @@ function VideoTile({
     };
   }, [isLocal, isLocalCamOn, stream]);
 
+  // Smoothly switch between live video and avatar using Firestore isCameraOn + track readiness
+  const showVideoFeed = isLocal
+    ? isLocalCamOn && hasLiveVideoTrack
+    : Boolean(player.isCameraOn) && hasLiveVideoTrack;
+
+  // Bind srcObject to persistent <video> element and invoke play() for mobile Safari/Chrome reliability
   useEffect(() => {
-    if (videoRef.current && stream) {
-      if (videoRef.current.srcObject !== stream) {
-        videoRef.current.srcObject = stream;
-      }
+    const el = videoRef.current;
+    if (!el || !stream) return;
+
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
     }
-    if (!isLocal && audioRef.current && stream) {
-      if (audioRef.current.srcObject !== stream) {
-        audioRef.current.srcObject = stream;
+
+    const tryPlay = () => {
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => undefined);
       }
-    }
-  }, [isLocal, stream, hasLiveVideo]);
+    };
+
+    tryPlay();
+
+    // Unlock autoplay on iOS Safari/Chrome after the user's next tap if initially blocked
+    const handleGestureUnlock = () => {
+      if (el.paused) {
+        tryPlay();
+      }
+    };
+    window.addEventListener('pointerdown', handleGestureUnlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleGestureUnlock);
+    };
+  }, [stream, showVideoFeed]);
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border bg-[#131A22] transition-all ${
+      className={`relative overflow-hidden rounded-2xl border bg-[var(--theme-bg-secondary)] transition-all ${
         compact ? 'h-28 w-28 shrink-0 sm:h-32 sm:w-32' : 'aspect-[4/3] w-full'
       } ${
         !player.isAlive
           ? 'border-[#475569]/40 opacity-65 grayscale-[45%]'
           : isSpeaking
-            ? 'speaking-ring border-[#C9A24B]'
+            ? 'speaking-ring border-[var(--theme-accent)]'
             : isSilenced
               ? 'border-[#B91C1C]/70'
-              : 'border-[#2B3948]'
+              : 'border-[var(--theme-border)]'
       }`}
     >
-      {/* Hidden audio element for remote peers so voice always plays even with camera off */}
-      {!isLocal && stream && <audio ref={audioRef} autoPlay playsInline />}
-
-      {hasLiveVideo && stream ? (
+      {/* Persistent <video> element stays mounted whenever stream exists so remote audio plays
+          uninterrupted and mobile Safari/Chrome displays remote video frames immediately. */}
+      {stream && (
         <video
           ref={videoRef}
           autoPlay
           playsInline
-          muted
-          className={`h-full w-full object-cover ${isLocal ? '-scale-x-100' : ''}`}
+          muted={isLocal}
+          onLoadedMetadata={(e) => {
+            void e.currentTarget.play().catch(() => undefined);
+          }}
+          className={`h-full w-full object-cover transition-opacity duration-200 ${
+            isLocal ? '-scale-x-100' : ''
+          } ${showVideoFeed ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         />
-      ) : (
-        <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-[#1B2634] to-[#0F151D] p-2">
+      )}
+
+      {/* Avatar Fallback Overlay when camera is off or stream not yet active */}
+      {!showVideoFeed && (
+        <div className="absolute inset-0 flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-[var(--theme-surface-elevated)] to-[var(--theme-bg)] p-2">
           <div
             className={`flex items-center justify-center rounded-full border font-extrabold ${
               compact ? 'h-11 w-11 text-sm' : 'h-14 w-14 text-base'
@@ -140,13 +167,13 @@ function VideoTile({
                 ? 'border-[#64748B]/40 bg-[#1E293B] text-[#94A3B8]'
                 : isSilenced
                   ? 'border-[#B91C1C]/60 bg-[#3B1217] text-[#FCA5A5]'
-                  : 'border-[#C9A24B]/45 bg-[#131A22] text-[#E5C878]'
+                  : 'border-[var(--theme-border-accent)] bg-[var(--theme-bg-secondary)] text-[var(--theme-accent-soft)]'
             }`}
           >
             {getInitials(player.name)}
           </div>
           {!compact && (
-            <span className="mt-1.5 flex items-center gap-1 text-[10px] text-[#7D8A99]">
+            <span className="mt-1.5 flex items-center gap-1 text-[10px] text-[var(--theme-text-muted)]">
               <VideoOff className="h-3 w-3" />
               الكاميرا مغلقة
             </span>
@@ -159,7 +186,7 @@ function VideoTile({
         <div className="flex items-center gap-1">
           {isHost && (
             <span
-              className="flex h-5 w-5 items-center justify-center rounded-md bg-[#0E1318]/85 text-[#E5C878] backdrop-blur-sm"
+              className="flex h-5 w-5 items-center justify-center rounded-md bg-[var(--theme-bg)]/85 text-[var(--theme-accent-soft)] backdrop-blur-sm"
               title="المضيف"
             >
               <Crown className="h-3 w-3" />
@@ -186,17 +213,21 @@ function VideoTile({
             <Volume2 className="h-3 w-3" />
           </span>
         ) : isLocal && !isLocalMicOn ? (
-          <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#0E1318]/85 text-[#F87171]">
+          <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[var(--theme-bg)]/85 text-[#F87171]">
             <MicOff className="h-3 w-3" />
           </span>
         ) : null}
       </div>
 
       {/* Bottom Name Overlay */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#090D11]/95 via-[#090D11]/70 to-transparent px-2 pb-1.5 pt-4">
-        <div className="truncate text-[11px] font-bold text-[#F4EFE6]">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent px-2 pb-1.5 pt-4">
+        <div className="truncate text-[11px] font-bold text-[var(--theme-text)]">
           {player.name}
-          {isLocal && <span className="mr-1 text-[10px] font-semibold text-[#C9A24B]">(أنت)</span>}
+          {isLocal && (
+            <span className="mr-1 text-[10px] font-semibold text-[var(--theme-accent-soft)]">
+              (أنت)
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -228,7 +259,6 @@ export function VideoGrid({
 }: VideoGridProps) {
   const [expanded, setExpanded] = useState(false);
 
-  // Put local player first, then living players, then eliminated
   const ordered = [...players].sort((a, b) => {
     if (a.id === currentPlayerId) return -1;
     if (b.id === currentPlayerId) return 1;
@@ -239,14 +269,14 @@ export function VideoGrid({
   return (
     <section className="cartel-card rounded-2xl p-2.5">
       <div className="mb-2 flex items-center justify-between px-1">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-[#D8D3C8]">
-          <Video className="h-3.5 w-3.5 text-[#C9A24B]" />
+        <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--theme-text)]">
+          <Video className="h-3.5 w-3.5 text-[var(--theme-accent)]" />
           <span>البث المباشر ({players.length})</span>
         </div>
         <button
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#2B3948] bg-[#0E1318] px-2.5 py-1 text-[11px] font-bold text-[#C9A24B] transition hover:border-[#C9A24B]/50"
+          className="inline-flex items-center gap-1 rounded-lg border border-[var(--theme-border)] bg-[var(--theme-input-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--theme-accent-soft)] transition hover:border-[var(--theme-border-accent)]"
         >
           {expanded ? (
             <>

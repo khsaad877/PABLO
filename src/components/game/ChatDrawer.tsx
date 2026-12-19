@@ -69,18 +69,18 @@ export function ChatDrawer({
     >
       <div className="cartel-card flex h-[82dvh] w-full max-w-md flex-col rounded-t-3xl sm:h-dvh sm:rounded-none sm:rounded-l-3xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#2B3948] px-4 py-3.5">
+        <div className="flex items-center justify-between border-b border-[var(--theme-border)] px-4 py-3.5">
           <div className="flex items-center gap-2">
-            <MessageSquare className="h-4.5 w-4.5 text-[#C9A24B]" />
-            <h2 className="text-sm font-extrabold text-[#F4EFE6]">محادثة الغرفة</h2>
-            <span className="rounded-full border border-[#2B3948] bg-[#0E1318] px-2 py-0.5 text-[10px] font-bold text-[#9BA7B4]">
+            <MessageSquare className="h-4.5 w-4.5 text-[var(--theme-accent)]" />
+            <h2 className="text-sm font-extrabold text-[var(--theme-text)]">محادثة الغرفة</h2>
+            <span className="rounded-full border border-[var(--theme-border)] bg-[var(--theme-input-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--theme-text-muted)]">
               {messages.length}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#2B3948] bg-[#0E1318] text-[#9BA7B4] transition hover:text-[#F4EFE6]"
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)] text-[var(--theme-text-muted)] transition hover:text-[var(--theme-text)]"
             aria-label="إغلاق الشات"
           >
             <X className="h-4 w-4" />
@@ -121,15 +121,13 @@ export function ChatDrawer({
               const isMe = msg.senderId === currentPlayerId;
               return (
                 <div key={msg.id} className={`flex flex-col ${isMe ? 'items-start' : 'items-end'}`}>
-                  <div className="mb-0.5 flex items-center gap-1.5 px-1 text-[10px] text-[#9BA7B4]">
-                    <span className="font-bold text-[#D8D3C8]">{msg.senderName}</span>
+                  <div className="mb-0.5 flex items-center gap-1.5 px-1 text-[10px] text-[var(--theme-text-muted)]">
+                    <span className="font-bold text-[var(--theme-text)]">{msg.senderName}</span>
                     <span>{formatTime(msg.createdAt)}</span>
                   </div>
                   <div
                     className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
-                      isMe
-                        ? 'rounded-tr-sm border border-[#C9A24B]/35 bg-[#8B1E24]/70 text-[#F4EFE6]'
-                        : 'rounded-tl-sm border border-[#2B3948] bg-[#1B2532] text-[#F4EFE6]'
+                      isMe ? 'theme-chat-me rounded-tr-sm' : 'theme-chat-other rounded-tl-sm'
                     }`}
                   >
                     {msg.text}
@@ -142,7 +140,7 @@ export function ChatDrawer({
         </div>
 
         {/* Input / Strict Phase & Silence Lock */}
-        <div className="border-t border-[#2B3948] bg-[#0E1318]/95 p-3 safe-bottom">
+        <div className="border-t border-[var(--theme-border)] bg-[var(--theme-bg)]/95 p-3 safe-bottom">
           {error && (
             <div className="mb-2 rounded-lg border border-[#B91C1C]/50 bg-[#351115] px-2.5 py-1.5 text-[11px] font-bold text-[#FCA5A5]">
               {error}
@@ -157,12 +155,12 @@ export function ChatDrawer({
                 onChange={(e) => setText(e.target.value)}
                 maxLength={400}
                 placeholder="اكتب رسالتك هنا..."
-                className="flex-1 rounded-xl border border-[#2B3948] bg-[#161F2A] px-3.5 py-2.5 text-xs text-[#F4EFE6] placeholder-[#6F7E8D] outline-none transition focus:border-[#C9A24B]"
+                className="flex-1 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] px-3.5 py-2.5 text-xs text-[var(--theme-text)] placeholder-[var(--theme-text-muted)]/60 outline-none transition focus:border-[var(--theme-accent)]"
               />
               <button
                 type="submit"
                 disabled={!text.trim() || sending}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#C9A24B] text-[#0E1318] transition hover:brightness-110 disabled:opacity-45"
+                className="theme-btn-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition hover:brightness-110 disabled:opacity-45"
                 aria-label="إرسال الرسالة"
               >
                 <Send className="h-4 w-4" />

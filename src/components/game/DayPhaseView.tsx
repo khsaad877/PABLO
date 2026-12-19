@@ -178,7 +178,7 @@ export function DayPhaseView({
                     ? 'border-[#334155]/50 bg-[#0F141A]/75 opacity-60'
                     : silenced
                       ? 'border-[#C9A24B]/60 bg-[#2A1D10]/85'
-                      : 'border-[#2B3948] bg-[#131C26]'
+                      : 'border-[var(--theme-border)] bg-[var(--theme-bg-secondary)]'
                 }`}
               >
                 <span
@@ -213,7 +213,7 @@ export function DayPhaseView({
           type="button"
           disabled={ending}
           onClick={() => void handleEndEarly()}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#C9A24B]/55 bg-gradient-to-l from-[#8B1E24] to-[#B91C1C] py-3.5 text-sm font-extrabold text-[#F4EFE6] shadow-lg transition hover:brightness-110 disabled:opacity-50"
+          className="theme-btn-primary flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--theme-border-accent)] py-3.5 text-sm font-extrabold shadow-lg transition hover:brightness-110 disabled:opacity-50"
         >
           {ending ? (
             <Loader2 className="h-4.5 w-4.5 animate-spin" />

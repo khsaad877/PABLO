@@ -23,14 +23,14 @@ export function RulesGuideContent() {
   return (
     <div className="space-y-4">
       {/* Sub-tabs */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[#2B3948] bg-[#0E1318]/80 p-1">
+      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)]/85 p-1">
         <button
           type="button"
           onClick={() => setActiveTab('roles')}
           className={`rounded-lg px-2.5 py-2 text-xs font-bold transition ${
             activeTab === 'roles'
-              ? 'bg-[#8B1E24] text-[#F4EFE6] shadow-sm'
-              : 'text-[#9BA7B4] hover:text-[#F4EFE6]'
+              ? 'theme-btn-primary shadow-sm'
+              : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
           }`}
         >
           الأدوار والقدرات
@@ -40,8 +40,8 @@ export function RulesGuideContent() {
           onClick={() => setActiveTab('loop')}
           className={`rounded-lg px-2.5 py-2 text-xs font-bold transition ${
             activeTab === 'loop'
-              ? 'bg-[#C9A24B] text-[#0E1318] shadow-sm'
-              : 'text-[#9BA7B4] hover:text-[#F4EFE6]'
+              ? 'theme-btn-accent shadow-sm'
+              : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
           }`}
         >
           سير الجولة والفوز
@@ -51,8 +51,8 @@ export function RulesGuideContent() {
           onClick={() => setActiveTab('comms')}
           className={`rounded-lg px-2.5 py-2 text-xs font-bold transition ${
             activeTab === 'comms'
-              ? 'bg-[#1D6E73] text-[#F4EFE6] shadow-sm'
-              : 'text-[#9BA7B4] hover:text-[#F4EFE6]'
+              ? 'bg-[#1D6E73] text-white shadow-sm'
+              : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
           }`}
         >
           الصوت والشات
@@ -69,7 +69,7 @@ export function RulesGuideContent() {
             return (
               <div
                 key={roleId}
-                className="rounded-2xl border border-[#2B3948]/80 bg-[#131A22]/90 p-3.5 transition hover:border-[#C9A24B]/35"
+                className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)]/90 p-3.5 transition hover:border-[var(--theme-border-accent)]"
               >
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
@@ -112,9 +112,9 @@ export function RulesGuideContent() {
 
       {activeTab === 'loop' && (
         <div className="space-y-3">
-          <div className="rounded-2xl border border-[#2B3948] bg-[#131A22]/90 p-3.5">
-            <div className="mb-1.5 flex items-center gap-2 text-sm font-bold text-[#F4EFE6]">
-              <Moon className="h-4 w-4 text-[#C9A24B]" />
+          <div className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)]/90 p-3.5">
+            <div className="mb-1.5 flex items-center gap-2 text-sm font-bold text-[var(--theme-text)]">
+              <Moon className="h-4 w-4 text-[var(--theme-accent)]" />
               <span>1. مرحلة الليل (الأفعال السرية)</span>
             </div>
             <p className="text-xs leading-relaxed text-[#B6C0CA]">
@@ -227,20 +227,20 @@ export function RulesModal({ open, onClose }: RulesModalProps) {
       aria-label="دليل الأدوار والتعليمات"
     >
       <div className="cartel-card flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-t-3xl sm:rounded-3xl">
-        <div className="flex items-center justify-between border-b border-[#2B3948] px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[var(--theme-border)] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#C9A24B]/40 bg-[#C9A24B]/15 text-[#E5C878]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)] text-[var(--theme-accent-soft)]">
               <BookOpen className="h-4.5 w-4.5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-[#F4EFE6]">دليل الأدوار والتعليمات</h2>
-              <p className="text-[11px] text-[#9BA7B4]">كل ما تحتاج معرفته قبل دخول عالم بابلو</p>
+              <h2 className="text-base font-extrabold text-[var(--theme-text)]">دليل الأدوار والتعليمات</h2>
+              <p className="text-[11px] text-[var(--theme-text-muted)]">كل ما تحتاج معرفته قبل دخول عالم بابلو</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#2B3948] bg-[#0E1318] text-[#A8B3BF] transition hover:border-[#C9A24B]/50 hover:text-[#F4EFE6]"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)] text-[var(--theme-text-muted)] transition hover:border-[var(--theme-border-accent)] hover:text-[var(--theme-text)]"
             aria-label="إغلاق الدليل"
           >
             <X className="h-4.5 w-4.5" />
@@ -251,11 +251,11 @@ export function RulesModal({ open, onClose }: RulesModalProps) {
           <RulesGuideContent />
         </div>
 
-        <div className="border-t border-[#2B3948] px-5 py-3 safe-bottom">
+        <div className="border-t border-[var(--theme-border)] px-5 py-3 safe-bottom">
           <button
             type="button"
             onClick={onClose}
-            className="w-full rounded-xl bg-gradient-to-l from-[#8B1E24] to-[#B91C1C] py-2.5 text-sm font-bold text-[#F4EFE6] shadow-lg transition hover:brightness-110"
+            className="theme-btn-primary w-full rounded-xl py-2.5 text-sm font-bold shadow-lg transition hover:brightness-110"
           >
             فهمت القواعد — لنبدأ اللعب
           </button>

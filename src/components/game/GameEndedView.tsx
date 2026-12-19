@@ -79,7 +79,7 @@ export function GameEndedView({
             return (
               <div
                 key={p.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#2B3948] bg-[#111821] px-3.5 py-2.5"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] px-3.5 py-2.5"
               >
                 <div className="flex items-center gap-2.5">
                   {!p.isAlive ? (
@@ -125,7 +125,7 @@ export function GameEndedView({
             type="button"
             disabled={resetting}
             onClick={() => void handleReset()}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#C9A24B] to-[#E2C375] py-3.5 text-sm font-extrabold text-[#0E1318] shadow-lg transition hover:brightness-105 disabled:opacity-50"
+            className="theme-btn-accent flex flex-1 items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold shadow-lg transition hover:brightness-105 disabled:opacity-50"
           >
             {resetting ? (
               <Loader2 className="h-4.5 w-4.5 animate-spin" />
@@ -145,9 +145,9 @@ export function GameEndedView({
         <button
           type="button"
           onClick={onGoHome}
-          className="flex items-center justify-center gap-2 rounded-2xl border border-[#2B3948] bg-[#131A22] px-5 py-3.5 text-xs font-bold text-[#F4EFE6] transition hover:border-[#C9A24B]/50"
+          className="flex items-center justify-center gap-2 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] px-5 py-3.5 text-xs font-bold text-[var(--theme-text)] transition hover:border-[var(--theme-border-accent)]"
         >
-          <Home className="h-4 w-4 text-[#C9A24B]" />
+          <Home className="h-4 w-4 text-[var(--theme-accent)]" />
           <span>الصفحة الرئيسية</span>
         </button>
       </div>

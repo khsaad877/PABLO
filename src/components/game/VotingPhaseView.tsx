@@ -141,7 +141,7 @@ export function VotingPhaseView({
                 className={`relative flex flex-col justify-between rounded-2xl border p-3.5 text-right transition ${
                   isPicked
                     ? 'border-[#F87171] bg-gradient-to-b from-[#6B151B]/80 to-[#2D0F13]/95 shadow-md'
-                    : 'border-[#2B3948] bg-[#121A24] hover:border-[#B91C1C]/70'
+                    : 'border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] hover:border-[#B91C1C]/70'
                 } disabled:cursor-default`}
               >
                 <div className="flex w-full items-start justify-between gap-2">
@@ -182,8 +182,8 @@ export function VotingPhaseView({
           onClick={() => void handleVote(SKIP_VOTE)}
           className={`mt-3 flex w-full items-center justify-between rounded-2xl border px-4 py-3.5 transition ${
             myVote === SKIP_VOTE
-              ? 'border-[#C9A24B] bg-[#C9A24B]/25 text-[#F4EFE6] shadow-md'
-              : 'border-[#C9A24B]/35 bg-[#171A1F] text-[#E5C878] hover:border-[#C9A24B]'
+              ? 'border-[var(--theme-accent)] bg-[var(--theme-accent-bg)] text-[var(--theme-text)] shadow-md'
+              : 'border-[var(--theme-border-accent)] bg-[var(--theme-input-bg)] text-[var(--theme-accent-soft)] hover:border-[var(--theme-accent)]'
           } disabled:cursor-default`}
         >
           <div className="flex items-center gap-2.5">
