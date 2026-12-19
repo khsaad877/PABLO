@@ -176,10 +176,21 @@ function VideoTile({
           {!compact && (
             <span className="mt-1.5 flex items-center gap-1 text-[10px] text-[var(--theme-text-muted)]">
               {player.isBot ? (
-                <>
-                  <Bot className="h-3 w-3 text-[var(--theme-accent)]" />
-                  بوت ذكي
-                </>
+                isSpeaking ? (
+                  <span className="inline-flex items-center gap-1 font-bold text-[var(--theme-accent-soft)]">
+                    <span className="inline-flex h-3 items-end gap-0.5" aria-hidden="true">
+                      <span className="bot-wave-bar-1 h-full w-0.5 rounded-full bg-[#10B981]" />
+                      <span className="bot-wave-bar-2 h-full w-0.5 rounded-full bg-[var(--theme-accent)]" />
+                      <span className="bot-wave-bar-3 h-full w-0.5 rounded-full bg-[#10B981]" />
+                    </span>
+                    يتحدث الآن…
+                  </span>
+                ) : (
+                  <>
+                    <Bot className="h-3 w-3 text-[var(--theme-accent)]" />
+                    بوت ذكي
+                  </>
+                )
               ) : (
                 <>
                   <VideoOff className="h-3 w-3" />
@@ -218,7 +229,19 @@ function VideoTile({
         </div>
 
         {/* Local Mic / Speaking / Bot indicator */}
-        {player.isBot ? (
+        {player.isBot && isSpeaking ? (
+          <span
+            className="inline-flex items-center gap-1 rounded-md bg-[#10B981] px-1.5 py-0.5 text-[9px] font-extrabold text-[#052E16] shadow-sm"
+            title="البوت يتحدث الآن"
+          >
+            <span className="inline-flex h-2.5 items-end gap-0.5" aria-hidden="true">
+              <span className="bot-wave-bar-1 h-full w-0.5 rounded-full bg-[#052E16]" />
+              <span className="bot-wave-bar-2 h-full w-0.5 rounded-full bg-[#052E16]" />
+              <span className="bot-wave-bar-3 h-full w-0.5 rounded-full bg-[#052E16]" />
+            </span>
+            <span>يتحدث</span>
+          </span>
+        ) : player.isBot ? (
           <span className="inline-flex items-center gap-0.5 rounded-md border border-[var(--theme-border-accent)] bg-[var(--theme-bg)]/85 px-1.5 py-0.5 text-[9px] font-extrabold text-[var(--theme-accent-soft)]">
             <Bot className="h-2.5 w-2.5" />
             بوت

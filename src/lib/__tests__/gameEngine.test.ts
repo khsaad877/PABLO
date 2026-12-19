@@ -17,6 +17,7 @@ import {
   GIRLS_BOT_NAMES,
   decideBotNightAction,
   decideBotVote,
+  getBotVoiceProfile,
   pickNextBotName,
 } from '../bots.ts';
 import type { Player, RoleType, RoomDoc } from '../../types/game.ts';
@@ -409,5 +410,15 @@ describe('PABLO Game Engine', () => {
     room.status = 'voting';
     const voteChoice = decideBotVote(room, botDetective, [], () => 0.5);
     assert.equal(voteChoice, 'p1');
+
+    // TTS voice pitch stays within exact Classic (0.75-0.95) and Girls (1.05-1.25) bounds
+    for (const name of CLASSIC_BOT_NAMES) {
+      const profile = getBotVoiceProfile(`bot_${name}`, name, 'classic');
+      assert.equal(profile.pitch >= 0.75 && profile.pitch <= 0.95, true);
+    }
+    for (const name of GIRLS_BOT_NAMES) {
+      const profile = getBotVoiceProfile(`bot_${name}`, name, 'girls');
+      assert.equal(profile.pitch >= 1.05 && profile.pitch <= 1.25, true);
+    }
   });
 });

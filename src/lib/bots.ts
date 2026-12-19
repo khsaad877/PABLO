@@ -9,22 +9,22 @@ import type {
 } from '../types/game.ts';
 
 export const CLASSIC_BOT_NAMES = [
+  'فيصل',
   'خالد',
+  'نواف',
+  'طارق',
+  'عبدالله',
+  'مشعل',
   'فهد',
   'سعد',
   'تركي',
-  'فيصل',
   'نايف',
   'سلطان',
-  'عبدالله',
   'بندر',
   'راشد',
   'ماجد',
   'وليد',
   'سلمان',
-  'عمر',
-  'زياد',
-  'مشاري',
 ];
 
 export const GIRLS_BOT_NAMES = [
@@ -32,11 +32,11 @@ export const GIRLS_BOT_NAMES = [
   'سارة',
   'ريم',
   'لمى',
+  'جود',
   'دانة',
   'شهد',
   'مها',
   'لين',
-  'جود',
   'غلا',
   'رغد',
   'أريج',
@@ -298,4 +298,38 @@ export function decideBotVote(
   }
 
   return weighted[0]?.id ?? SKIP_VOTE;
+}
+
+function stableHash(input: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return Math.abs(hash);
+}
+
+/**
+ * Computes consistent per-bot TTS pitch and rate matching the active mode:
+ * - Classic / Men's Mode: lower pitch (0.75 - 0.95) for a natural male voice feel
+ * - Girls Mode: slightly higher pitch (1.05 - 1.25) for a natural female voice feel
+ */
+export function getBotVoiceProfile(
+  botId: string,
+  botName: string,
+  mode: GameMode
+): { pitch: number; rate: number } {
+  const hash = stableHash(`${botId}:${botName}`);
+  const pitchRatio = (hash % 100) / 100;
+  const rateRatio = ((hash >> 7) % 100) / 100;
+
+  if (mode === 'girls') {
+    const pitch = Number((1.05 + pitchRatio * 0.2).toFixed(2));
+    const rate = Number((0.98 + rateRatio * 0.1).toFixed(2));
+    return { pitch, rate };
+  }
+
+  const pitch = Number((0.75 + pitchRatio * 0.2).toFixed(2));
+  const rate = Number((0.95 + rateRatio * 0.1).toFixed(2));
+  return { pitch, rate };
 }

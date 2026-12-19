@@ -618,6 +618,25 @@ body {
   animation: speaking-pulse 1.2s ease-in-out infinite;
 }
 
+@keyframes bot-wave-bar {
+  0%, 100% {
+    transform: scaleY(0.38);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.bot-wave-bar-1 {
+  animation: bot-wave-bar 0.65s ease-in-out infinite;
+}
+.bot-wave-bar-2 {
+  animation: bot-wave-bar 0.55s ease-in-out 0.14s infinite;
+}
+.bot-wave-bar-3 {
+  animation: bot-wave-bar 0.7s ease-in-out 0.28s infinite;
+}
+
 /* Custom sleek scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

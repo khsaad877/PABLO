@@ -16,6 +16,8 @@ import {
   Sparkles,
   UserMinus,
   Users,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { MAX_PLAYERS, getMinimumPlayers, getSortedPlayers } from '@/lib/gameEngine';
 import { getModeCopy, getRoleDefinitions, normalizeGameMode } from '@/lib/roles';
@@ -25,6 +27,8 @@ import type { GameMode, GameSettings, RoomDoc } from '@/types/game';
 interface LobbyViewProps {
   room: RoomDoc;
   currentPlayerId: string;
+  isBotVoiceEnabled: boolean;
+  onToggleBotVoice: () => void;
   onUpdateSettings: (partial: Partial<GameSettings>) => Promise<void>;
   onUpdateMode: (mode: GameMode) => Promise<void>;
   onAddBot: () => Promise<void>;
@@ -37,6 +41,8 @@ const TIMER_PRESETS = [60, 90, 120, 180];
 export function LobbyView({
   room,
   currentPlayerId,
+  isBotVoiceEnabled,
+  onToggleBotVoice,
   onUpdateSettings,
   onUpdateMode,
   onAddBot,
@@ -215,8 +221,52 @@ export function LobbyView({
           </div>
         </div>
 
-        {/* Accessible Personal Theme Switcher inside the Lobby */}
-        <ThemeSwitcher variant="lobby" mode={mode} />
+        {/* Accessible Personal Theme Switcher & Bot Voice Toggle inside the Lobby */}
+        <div className="grid gap-2 sm:grid-cols-2">
+          <ThemeSwitcher variant="lobby" mode={mode} />
+
+          <button
+            type="button"
+            onClick={onToggleBotVoice}
+            role="switch"
+            aria-checked={isBotVoiceEnabled}
+            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)] px-3.5 py-2.5 text-right transition hover:border-[var(--theme-border-accent)]"
+          >
+            <div className="flex items-center gap-2.5">
+              <div
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
+                  isBotVoiceEnabled
+                    ? 'theme-alert-success'
+                    : 'border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] text-[var(--theme-text-muted)]'
+                }`}
+              >
+                {isBotVoiceEnabled ? (
+                  <Volume2 className="h-4 w-4" />
+                ) : (
+                  <VolumeX className="h-4 w-4" />
+                )}
+              </div>
+              <div>
+                <div className="text-xs font-extrabold text-[var(--theme-text)]">أصوات البوتات</div>
+                <div className="text-[11px] text-[var(--theme-text-muted)]">
+                  {isBotVoiceEnabled ? 'مفعّلة (قراءة تلقائية)' : 'مكتومة'}
+                </div>
+              </div>
+            </div>
+
+            <div
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+                isBotVoiceEnabled ? 'bg-[#10B981]' : 'bg-[var(--theme-border)]'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                  isBotVoiceEnabled ? 'left-0.5' : 'right-0.5'
+                }`}
+              />
+            </div>
+          </button>
+        </div>
       </section>
 
       {/* Players Roster */}

@@ -8,6 +8,8 @@ import {
   DoorOpen,
   Loader2,
   LogOut,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { PabloBrandLogo } from '@/components/PabloBrandLogo';
@@ -26,6 +28,7 @@ import { VotingPhaseView } from '@/components/game/VotingPhaseView';
 import { GameEndedView } from '@/components/game/GameEndedView';
 import { useWebRTCMesh } from '@/hooks/useWebRTCMesh';
 import { useBotOrchestrator } from '@/hooks/useBotOrchestrator';
+import { useBotSpeech } from '@/hooks/useBotSpeech';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import {
   areAllNightActionsSubmitted,
@@ -212,6 +215,21 @@ export default function RoomPage({ params }: RoomPageProps) {
     currentPlayerId: currentPlayer?.id ?? null,
     messages,
   });
+
+  // Web Speech API TTS reader for incoming bot messages (all clients, individually toggleable)
+  const botSpeech = useBotSpeech({
+    room,
+    messages,
+  });
+
+  // Merge WebRTC human speaker detection with active TTS speaking bot
+  const mergedSpeakingMap = useMemo(() => {
+    if (!botSpeech.speakingBotId) return rtc.speakingMap;
+    return {
+      ...rtc.speakingMap,
+      [botSpeech.speakingBotId]: true,
+    };
+  }, [botSpeech.speakingBotId, rtc.speakingMap]);
 
   // Synchronized countdown ticker
   useEffect(() => {
@@ -610,6 +628,29 @@ export default function RoomPage({ params }: RoomPageProps) {
               {room.code}
             </span>
 
+            <button
+              type="button"
+              onClick={botSpeech.toggleBotVoice}
+              className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2 text-[11px] font-bold transition ${
+                botSpeech.isBotVoiceEnabled
+                  ? 'theme-alert-success'
+                  : 'border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] text-[var(--theme-text-muted)] hover:border-[var(--theme-border-accent)]'
+              }`}
+              title={
+                botSpeech.isBotVoiceEnabled
+                  ? 'أصوات البوتات: مفعّلة (اضغط للكتم)'
+                  : 'أصوات البوتات: مكتومة (اضغط للتفعيل)'
+              }
+              aria-label="تبديل أصوات البوتات"
+            >
+              {botSpeech.isBotVoiceEnabled ? (
+                <Volume2 className="h-3.5 w-3.5" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">أصوات البوتات</span>
+            </button>
+
             <ThemeSwitcher variant="icon" mode={roomMode} />
 
             <button
@@ -666,7 +707,7 @@ export default function RoomPage({ params }: RoomPageProps) {
           silencedPlayerId={room.status === 'day' ? room.currentSilencedPlayerId : null}
           localStream={rtc.localStream}
           remoteStreams={rtc.remoteStreams}
-          speakingMap={rtc.speakingMap}
+          speakingMap={mergedSpeakingMap}
           isLocalMicOn={rtc.isMicEnabled}
           isLocalCamOn={rtc.isCamEnabled}
         />
@@ -686,6 +727,8 @@ export default function RoomPage({ params }: RoomPageProps) {
           <LobbyView
             room={room}
             currentPlayerId={currentPlayer.id}
+            isBotVoiceEnabled={botSpeech.isBotVoiceEnabled}
+            onToggleBotVoice={botSpeech.toggleBotVoice}
             onUpdateSettings={handleUpdateSettings}
             onUpdateMode={handleUpdateMode}
             onAddBot={handleAddBot}
