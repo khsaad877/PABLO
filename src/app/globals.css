@@ -20,7 +20,9 @@
   --font-display: "Cairo", "Tajawal", system-ui, sans-serif;
 }
 
-/* 1. Default Theme: كلاسيك بابلو (Pablo Classic) */
+/* ================================================================
+   SHARED DARK SEMANTIC DEFAULTS + 1. كلاسيك بابلو (Pablo Classic)
+   ================================================================ */
 :root,
 [data-theme="classic"] {
   color-scheme: dark;
@@ -42,6 +44,7 @@
   --theme-primary-text: #F4EFE6;
   --theme-card-top: rgba(26, 36, 48, 0.94);
   --theme-card-bottom: rgba(19, 26, 34, 0.98);
+  --theme-card-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
   --theme-glow-1: rgba(139, 30, 36, 0.22);
   --theme-glow-2: rgba(201, 162, 75, 0.11);
   --theme-pinstripe: rgba(244, 239, 230, 0.016);
@@ -52,6 +55,66 @@
   --theme-chat-me-border: rgba(201, 162, 75, 0.4);
   --theme-chat-other-bg: #1B2532;
   --theme-scroll-thumb: rgba(201, 162, 75, 0.30);
+
+  /* Semantic Status & Phase Surfaces (Dark defaults) */
+  --theme-danger-bg: rgba(59, 17, 21, 0.88);
+  --theme-danger-border: rgba(185, 28, 28, 0.55);
+  --theme-danger-text: #FCA5A5;
+  --theme-warning-bg: rgba(42, 30, 16, 0.92);
+  --theme-warning-border: rgba(201, 162, 75, 0.55);
+  --theme-warning-text: #FDE68A;
+  --theme-success-bg: rgba(14, 43, 35, 0.9);
+  --theme-success-border: rgba(16, 185, 129, 0.45);
+  --theme-success-text: #6EE7B7;
+  --theme-info-bg: rgba(18, 38, 52, 0.9);
+  --theme-info-border: rgba(56, 189, 248, 0.42);
+  --theme-info-text: #7DD3FC;
+
+  --theme-phase-crimson-top: rgba(50, 16, 20, 0.92);
+  --theme-phase-crimson-bottom: rgba(24, 15, 19, 0.98);
+  --theme-phase-day-top: rgba(21, 43, 56, 0.92);
+  --theme-phase-day-bottom: rgba(16, 28, 38, 0.98);
+  --theme-phase-emerald-top: rgba(14, 43, 35, 0.92);
+  --theme-phase-emerald-bottom: rgba(14, 27, 25, 0.98);
+
+  /* Role Badges & Role Cards (Dark defaults) */
+  --role-pablo-bg: rgba(139, 30, 36, 0.30);
+  --role-pablo-border: rgba(185, 28, 28, 0.60);
+  --role-pablo-text: #FCA5A5;
+  --role-pablo-card-top: rgba(51, 18, 23, 0.95);
+  --role-pablo-card-bottom: rgba(22, 16, 20, 0.98);
+
+  --role-rh-bg: rgba(127, 29, 29, 0.28);
+  --role-rh-border: rgba(153, 27, 27, 0.60);
+  --role-rh-text: #FDBA74;
+  --role-rh-card-top: rgba(43, 21, 23, 0.95);
+  --role-rh-card-bottom: rgba(21, 17, 20, 0.98);
+
+  --role-doc-bg: rgba(6, 95, 70, 0.30);
+  --role-doc-border: rgba(16, 185, 129, 0.50);
+  --role-doc-text: #6EE7B7;
+  --role-doc-card-top: rgba(14, 43, 36, 0.95);
+  --role-doc-card-bottom: rgba(17, 28, 27, 0.98);
+
+  --role-det-bg: rgba(22, 78, 99, 0.35);
+  --role-det-border: rgba(56, 189, 248, 0.45);
+  --role-det-text: #7DD3FC;
+  --role-det-card-top: rgba(17, 42, 58, 0.95);
+  --role-det-card-bottom: rgba(17, 27, 36, 0.98);
+
+  --role-con-bg: rgba(201, 162, 75, 0.22);
+  --role-con-border: rgba(201, 162, 75, 0.55);
+  --role-con-text: #F3DA94;
+  --role-con-card-top: rgba(44, 36, 21, 0.95);
+  --role-con-card-bottom: rgba(23, 22, 19, 0.98);
+
+  --role-cit-bg: rgba(51, 65, 85, 0.38);
+  --role-cit-border: rgba(100, 116, 139, 0.45);
+  --role-cit-text: #E2E8F0;
+  --role-cit-card-top: rgba(27, 36, 48, 0.95);
+  --role-cit-card-bottom: rgba(19, 26, 34, 0.98);
+
+  --theme-dossier-inner-bg: rgba(14, 19, 24, 0.65);
 }
 
 /* 2. ليلي / نوير (Midnight Noir) */
@@ -102,7 +165,7 @@
   --theme-accent: #D4AF37;
   --theme-accent-soft: #F3D97C;
   --theme-accent-text: #14110D;
-  --theme-accent-bg: rgba(212, 175, 55, 0.2);
+  --theme-accent-bg: rgba(212, 175, 55, 0.20);
   --theme-primary: #B48A1E;
   --theme-primary-end: #D4AF37;
   --theme-primary-text: #14110D;
@@ -129,7 +192,7 @@
   --theme-surface-elevated: #1A3159;
   --theme-input-bg: #0A1324;
   --theme-border: #25406E;
-  --theme-border-accent: rgba(56, 189, 248, 0.4);
+  --theme-border-accent: rgba(56, 189, 248, 0.40);
   --theme-text: #F0F7FF;
   --theme-text-muted: #93B1D1;
   --theme-accent: #38BDF8;
@@ -148,9 +211,206 @@
   --theme-shimmer-2: #38BDF8;
   --theme-shimmer-3: #0284C7;
   --theme-chat-me-bg: rgba(2, 132, 199, 0.58);
-  --theme-chat-me-border: rgba(56, 189, 248, 0.5);
+  --theme-chat-me-border: rgba(56, 189, 248, 0.50);
   --theme-chat-other-bg: #162B4E;
   --theme-scroll-thumb: rgba(56, 189, 248, 0.36);
+}
+
+/* ================================================================
+   GIRLS MODE EXCLUSIVE THEMES ("ثيمات قسم البنات")
+   ================================================================ */
+
+/* 5. مخملي ليلي (Rose Velvet — Default for Girls Mode) */
+[data-theme="rose_velvet"] {
+  color-scheme: dark;
+  --theme-bg: #1A1019;
+  --theme-bg-secondary: #221420;
+  --theme-surface: #261724;
+  --theme-surface-elevated: #321E30;
+  --theme-input-bg: #160D15;
+  --theme-border: #432840;
+  --theme-border-accent: rgba(232, 121, 169, 0.42);
+  --theme-text: #FDF2F8;
+  --theme-text-muted: #CFAEC0;
+  --theme-accent: #E879A9;
+  --theme-accent-soft: #F5B8D0;
+  --theme-accent-text: #1A1019;
+  --theme-accent-bg: rgba(232, 121, 169, 0.18);
+  --theme-primary: #9D2D5E;
+  --theme-primary-end: #D95B93;
+  --theme-primary-text: #FFF5FA;
+  --theme-card-top: rgba(44, 26, 42, 0.95);
+  --theme-card-bottom: rgba(31, 18, 29, 0.98);
+  --theme-glow-1: rgba(232, 121, 169, 0.22);
+  --theme-glow-2: rgba(212, 165, 165, 0.14);
+  --theme-pinstripe: rgba(253, 242, 248, 0.018);
+  --theme-shimmer-1: #FCE7F3;
+  --theme-shimmer-2: #E879A9;
+  --theme-shimmer-3: #D4A5A5;
+  --theme-chat-me-bg: rgba(168, 49, 102, 0.70);
+  --theme-chat-me-border: rgba(232, 121, 169, 0.50);
+  --theme-chat-other-bg: #2E1C2C;
+  --theme-scroll-thumb: rgba(232, 121, 169, 0.38);
+}
+
+/* 6. لافندر السهرة (Midnight Lavender) */
+[data-theme="midnight_lavender"] {
+  color-scheme: dark;
+  --theme-bg: #141224;
+  --theme-bg-secondary: #19162E;
+  --theme-surface: #1E1B36;
+  --theme-surface-elevated: #282447;
+  --theme-input-bg: #110F20;
+  --theme-border: #35305C;
+  --theme-border-accent: rgba(167, 139, 250, 0.42);
+  --theme-text: #F3F0FF;
+  --theme-text-muted: #B8B2D8;
+  --theme-accent: #A78BFA;
+  --theme-accent-soft: #D6CCFF;
+  --theme-accent-text: #141224;
+  --theme-accent-bg: rgba(167, 139, 250, 0.18);
+  --theme-primary: #6D4EC9;
+  --theme-primary-end: #9370F5;
+  --theme-primary-text: #FFFFFF;
+  --theme-card-top: rgba(34, 30, 62, 0.95);
+  --theme-card-bottom: rgba(23, 20, 44, 0.98);
+  --theme-glow-1: rgba(167, 139, 250, 0.22);
+  --theme-glow-2: rgba(226, 232, 240, 0.10);
+  --theme-pinstripe: rgba(243, 240, 255, 0.018);
+  --theme-shimmer-1: #FFFFFF;
+  --theme-shimmer-2: #C4B5FD;
+  --theme-shimmer-3: #8B5CF6;
+  --theme-chat-me-bg: rgba(109, 78, 201, 0.68);
+  --theme-chat-me-border: rgba(167, 139, 250, 0.50);
+  --theme-chat-other-bg: #262246;
+  --theme-scroll-thumb: rgba(167, 139, 250, 0.38);
+}
+
+/* 7. إسبريسو وذهب (Warm Mocha) */
+[data-theme="warm_mocha"] {
+  color-scheme: dark;
+  --theme-bg: #1C1411;
+  --theme-bg-secondary: #231915;
+  --theme-surface: #2A1E19;
+  --theme-surface-elevated: #362721;
+  --theme-input-bg: #17100D;
+  --theme-border: #4A372F;
+  --theme-border-accent: rgba(212, 175, 106, 0.45);
+  --theme-text: #FAF3E8;
+  --theme-text-muted: #CDBBA9;
+  --theme-accent: #D4AF6A;
+  --theme-accent-soft: #ECD29F;
+  --theme-accent-text: #1C1411;
+  --theme-accent-bg: rgba(212, 175, 106, 0.20);
+  --theme-primary: #9E7336;
+  --theme-primary-end: #D4AF6A;
+  --theme-primary-text: #1C1411;
+  --theme-card-top: rgba(46, 33, 27, 0.95);
+  --theme-card-bottom: rgba(31, 22, 18, 0.98);
+  --theme-glow-1: rgba(212, 175, 106, 0.20);
+  --theme-glow-2: rgba(180, 128, 86, 0.14);
+  --theme-pinstripe: rgba(250, 243, 232, 0.018);
+  --theme-shimmer-1: #FFF5E1;
+  --theme-shimmer-2: #D4AF6A;
+  --theme-shimmer-3: #A98142;
+  --theme-chat-me-bg: rgba(158, 115, 54, 0.52);
+  --theme-chat-me-border: rgba(212, 175, 106, 0.52);
+  --theme-chat-other-bg: #32241E;
+  --theme-scroll-thumb: rgba(212, 175, 106, 0.40);
+}
+
+/* 8. أبيض لؤلؤي (Pearl White — High-Contrast Light Mode) */
+[data-theme="pearl_white"] {
+  color-scheme: light;
+  --theme-bg: #FAF8F5;
+  --theme-bg-secondary: #F4EFEF;
+  --theme-surface: #FFFFFF;
+  --theme-surface-elevated: #F7F1F3;
+  --theme-input-bg: #FFFFFF;
+  --theme-border: #E8DFE2;
+  --theme-border-accent: rgba(183, 110, 121, 0.45);
+  --theme-text: #1F191C;
+  --theme-text-muted: #66565E;
+  --theme-accent: #8B3A52;
+  --theme-accent-soft: #8B3A52;
+  --theme-accent-text: #FFFFFF;
+  --theme-accent-bg: rgba(183, 110, 121, 0.14);
+  --theme-primary: #8B3A52;
+  --theme-primary-end: #B76E79;
+  --theme-primary-text: #FFFFFF;
+  --theme-card-top: rgba(255, 255, 255, 0.98);
+  --theme-card-bottom: rgba(252, 249, 250, 0.99);
+  --theme-card-shadow: 0 10px 28px -12px rgba(92, 42, 60, 0.14);
+  --theme-glow-1: rgba(183, 110, 121, 0.16);
+  --theme-glow-2: rgba(139, 58, 82, 0.08);
+  --theme-pinstripe: rgba(139, 58, 82, 0.025);
+  --theme-shimmer-1: #8B3A52;
+  --theme-shimmer-2: #B76E79;
+  --theme-shimmer-3: #6D293E;
+  --theme-chat-me-bg: #8B3A52;
+  --theme-chat-me-border: #8B3A52;
+  --theme-chat-other-bg: #F3ECEF;
+  --theme-scroll-thumb: rgba(139, 58, 82, 0.28);
+
+  /* High-Contrast Light Semantic Status & Phase Surfaces */
+  --theme-danger-bg: #FFF1F3;
+  --theme-danger-border: #E5A3B0;
+  --theme-danger-text: #9F1239;
+  --theme-warning-bg: #FEF7EC;
+  --theme-warning-border: #E5C287;
+  --theme-warning-text: #854D0E;
+  --theme-success-bg: #ECFDF5;
+  --theme-success-border: #86EFAC;
+  --theme-success-text: #065F46;
+  --theme-info-bg: #F0F9FF;
+  --theme-info-border: #7DD3FC;
+  --theme-info-text: #075985;
+
+  --theme-phase-crimson-top: #FFF4F6;
+  --theme-phase-crimson-bottom: #FCECEF;
+  --theme-phase-day-top: #F2F9FC;
+  --theme-phase-day-bottom: #E8F4FA;
+  --theme-phase-emerald-top: #EFFDF6;
+  --theme-phase-emerald-bottom: #E6FBF0;
+
+  /* High-Contrast Light Role Badges & Role Cards */
+  --role-pablo-bg: #FFE4E9;
+  --role-pablo-border: #E18A9D;
+  --role-pablo-text: #881337;
+  --role-pablo-card-top: #FFF2F5;
+  --role-pablo-card-bottom: #FCE6EC;
+
+  --role-rh-bg: #FFEDD5;
+  --role-rh-border: #FDBA74;
+  --role-rh-text: #9A3412;
+  --role-rh-card-top: #FFF7ED;
+  --role-rh-card-bottom: #FFEDD5;
+
+  --role-doc-bg: #D1FAE5;
+  --role-doc-border: #6EE7B7;
+  --role-doc-text: #065F46;
+  --role-doc-card-top: #ECFDF5;
+  --role-doc-card-bottom: #DDFCEB;
+
+  --role-det-bg: #E0F2FE;
+  --role-det-border: #7DD3FC;
+  --role-det-text: #075985;
+  --role-det-card-top: #F0F9FF;
+  --role-det-card-bottom: #E1F3FE;
+
+  --role-con-bg: #FEF3C7;
+  --role-con-border: #FCD34D;
+  --role-con-text: #92400E;
+  --role-con-card-top: #FFFBEB;
+  --role-con-card-bottom: #FEF3C7;
+
+  --role-cit-bg: #F1ECF0;
+  --role-cit-border: #D5C8CF;
+  --role-cit-text: #3F3339;
+  --role-cit-card-top: #FFFFFF;
+  --role-cit-card-bottom: #F7F2F4;
+
+  --theme-dossier-inner-bg: rgba(255, 255, 255, 0.82);
 }
 
 * {
@@ -188,26 +448,54 @@ body {
   background: linear-gradient(180deg, var(--theme-card-top) 0%, var(--theme-card-bottom) 100%);
   border: 1px solid var(--theme-border-accent);
   box-shadow:
-    0 12px 32px -12px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    var(--theme-card-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .cartel-card-crimson {
-  background: linear-gradient(180deg, rgba(50, 16, 20, 0.92) 0%, rgba(24, 15, 19, 0.98) 100%);
-  border: 1px solid rgba(185, 28, 28, 0.45);
-  box-shadow: 0 12px 32px -12px rgba(139, 30, 36, 0.45);
+  background: linear-gradient(180deg, var(--theme-phase-crimson-top) 0%, var(--theme-phase-crimson-bottom) 100%);
+  border: 1px solid var(--theme-danger-border);
+  box-shadow: var(--theme-card-shadow);
 }
 
 .cartel-card-day {
-  background: linear-gradient(180deg, rgba(21, 43, 56, 0.92) 0%, rgba(16, 28, 38, 0.98) 100%);
-  border: 1px solid rgba(56, 152, 166, 0.36);
+  background: linear-gradient(180deg, var(--theme-phase-day-top) 0%, var(--theme-phase-day-bottom) 100%);
+  border: 1px solid var(--theme-info-border);
+  box-shadow: var(--theme-card-shadow);
 }
 
 .cartel-card-emerald {
-  background: linear-gradient(180deg, rgba(14, 43, 35, 0.92) 0%, rgba(14, 27, 25, 0.98) 100%);
-  border: 1px solid rgba(16, 185, 129, 0.36);
+  background: linear-gradient(180deg, var(--theme-phase-emerald-top) 0%, var(--theme-phase-emerald-bottom) 100%);
+  border: 1px solid var(--theme-success-border);
+  box-shadow: var(--theme-card-shadow);
 }
 
+/* Semantic Status Boxes */
+.theme-alert-danger {
+  background-color: var(--theme-danger-bg);
+  border-color: var(--theme-danger-border);
+  color: var(--theme-danger-text);
+}
+
+.theme-alert-warning {
+  background-color: var(--theme-warning-bg);
+  border-color: var(--theme-warning-border);
+  color: var(--theme-warning-text);
+}
+
+.theme-alert-success {
+  background-color: var(--theme-success-bg);
+  border-color: var(--theme-success-border);
+  color: var(--theme-success-text);
+}
+
+.theme-alert-info {
+  background-color: var(--theme-info-bg);
+  border-color: var(--theme-info-border);
+  color: var(--theme-info-text);
+}
+
+/* Theme Buttons */
 .theme-btn-primary {
   background: linear-gradient(270deg, var(--theme-primary) 0%, var(--theme-primary-end) 100%);
   color: var(--theme-primary-text);
@@ -218,16 +506,78 @@ body {
   color: var(--theme-accent-text);
 }
 
+/* Theme Chat Bubbles */
 .theme-chat-me {
   background-color: var(--theme-chat-me-bg);
   border: 1px solid var(--theme-chat-me-border);
-  color: var(--theme-text);
+  color: #FFFFFF;
 }
 
 .theme-chat-other {
   background-color: var(--theme-chat-other-bg);
   border: 1px solid var(--theme-border);
   color: var(--theme-text);
+}
+
+/* Role Badges & Role Cards */
+.role-badge-pablo {
+  background-color: var(--role-pablo-bg);
+  border-color: var(--role-pablo-border);
+  color: var(--role-pablo-text);
+}
+.role-card-pablo {
+  border-color: var(--role-pablo-border);
+  background: linear-gradient(180deg, var(--role-pablo-card-top) 0%, var(--role-pablo-card-bottom) 100%);
+}
+
+.role-badge-right_hand {
+  background-color: var(--role-rh-bg);
+  border-color: var(--role-rh-border);
+  color: var(--role-rh-text);
+}
+.role-card-right_hand {
+  border-color: var(--role-rh-border);
+  background: linear-gradient(180deg, var(--role-rh-card-top) 0%, var(--role-rh-card-bottom) 100%);
+}
+
+.role-badge-doctor {
+  background-color: var(--role-doc-bg);
+  border-color: var(--role-doc-border);
+  color: var(--role-doc-text);
+}
+.role-card-doctor {
+  border-color: var(--role-doc-border);
+  background: linear-gradient(180deg, var(--role-doc-card-top) 0%, var(--role-doc-card-bottom) 100%);
+}
+
+.role-badge-detective {
+  background-color: var(--role-det-bg);
+  border-color: var(--role-det-border);
+  color: var(--role-det-text);
+}
+.role-card-detective {
+  border-color: var(--role-det-border);
+  background: linear-gradient(180deg, var(--role-det-card-top) 0%, var(--role-det-card-bottom) 100%);
+}
+
+.role-badge-con_artist {
+  background-color: var(--role-con-bg);
+  border-color: var(--role-con-border);
+  color: var(--role-con-text);
+}
+.role-card-con_artist {
+  border-color: var(--role-con-border);
+  background: linear-gradient(180deg, var(--role-con-card-top) 0%, var(--role-con-card-bottom) 100%);
+}
+
+.role-badge-citizen {
+  background-color: var(--role-cit-bg);
+  border-color: var(--role-cit-border);
+  color: var(--role-cit-text);
+}
+.role-card-citizen {
+  border-color: var(--role-cit-border);
+  background: linear-gradient(180deg, var(--role-cit-card-top) 0%, var(--role-cit-card-bottom) 100%);
 }
 
 .gold-shimmer-text {
@@ -268,14 +618,14 @@ body {
   animation: speaking-pulse 1.2s ease-in-out infinite;
 }
 
-/* Custom sleek dark scrollbar */
+/* Custom sleek scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.25);
+  background: rgba(0, 0, 0, 0.08);
 }
 
 ::-webkit-scrollbar-thumb {

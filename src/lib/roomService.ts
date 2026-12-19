@@ -34,11 +34,12 @@ import {
   validatePlayerName,
   type SystemAnnouncement,
 } from '@/lib/gameEngine';
-import { isGangRole } from '@/lib/roles';
+import { getModeCopy, isGangRole, normalizeGameMode } from '@/lib/roles';
 import type {
   ChatMessage,
   ConArtistAction,
   DetectiveResult,
+  GameMode,
   GameSettings,
   Player,
   RoomDoc,
@@ -52,15 +53,20 @@ function messagesCol(code: string) {
   return collection(getDb(), 'rooms', normalizeRoomCode(code), 'messages');
 }
 
-async function writeAnnouncements(code: string, items: SystemAnnouncement[]): Promise<void> {
+async function writeAnnouncements(
+  code: string,
+  items: SystemAnnouncement[],
+  mode?: GameMode | null
+): Promise<void> {
   if (items.length === 0) return;
   const col = messagesCol(code);
   const baseTime = Date.now();
+  const brandName = getModeCopy(mode).brandNameAr;
   await Promise.all(
     items.map((item, idx) =>
       addDoc(col, {
         senderId: 'SYSTEM',
-        senderName: 'بابلو',
+        senderName: brandName,
         text: item.text,
         type: item.type,
         createdAt: baseTime + idx,
@@ -69,12 +75,17 @@ async function writeAnnouncements(code: string, items: SystemAnnouncement[]): Pr
   );
 }
 
-export async function createRoom(rawHostName: string, playerId: string): Promise<RoomDoc> {
+export async function createRoom(
+  rawHostName: string,
+  playerId: string,
+  mode: GameMode = 'classic'
+): Promise<RoomDoc> {
   const check = validatePlayerName(rawHostName);
   if (!check.valid) {
     throw new Error(check.error);
   }
 
+  const cleanMode = normalizeGameMode(mode);
   const db = getDb();
   let code = '';
   for (let attempt = 0; attempt < 6; attempt++) {
@@ -108,6 +119,7 @@ export async function createRoom(rawHostName: string, playerId: string): Promise
 
   const newRoom: RoomDoc = {
     code,
+    mode: cleanMode,
     hostId: playerId,
     status: 'lobby',
     round: 0,
@@ -131,12 +143,19 @@ export async function createRoom(rawHostName: string, playerId: string): Promise
   };
 
   await setDoc(roomRef(code), newRoom);
-  await writeAnnouncements(code, [
-    {
-      type: 'system',
-      text: `🎩 تم إنشاء الغرفة ${code} بواسطة ${check.name}. شارك الرمز مع أصدقائك للبدء!`,
-    },
-  ]);
+  await writeAnnouncements(
+    code,
+    [
+      {
+        type: 'system',
+        text:
+          cleanMode === 'girls'
+            ? `✨ تم إنشاء غرفة قسم البنات (هالكوتي) برمز ${code} بواسطة ${check.name}. شاركي الرمز مع صديقاتك للبدء!`
+            : `🎩 تم إنشاء الغرفة ${code} بواسطة ${check.name}. شارك الرمز مع أصدقائك للبدء!`,
+      },
+    ],
+    cleanMode
+  );
 
   return newRoom;
 }
@@ -278,7 +297,9 @@ export async function leaveRoom(code: string, playerId: string): Promise<void> {
     };
 
     const promoted = applyRightHandPromotion(nextPlayers);
-    const { winner, winReason } = checkWinCondition(promoted.players);
+    const roomMode = normalizeGameMode(room.mode);
+    const copy = getModeCopy(roomMode);
+    const { winner, winReason } = checkWinCondition(promoted.players, roomMode);
     const remainingCandidates = getSortedPlayers(promoted.players).filter((p) => p.id !== playerId);
     const nextHostId =
       room.hostId === playerId ? (remainingCandidates[0]?.id ?? room.hostId) : room.hostId;
@@ -302,8 +323,8 @@ export async function leaveRoom(code: string, playerId: string): Promise<void> {
         type: 'win',
         text:
           winner === 'town'
-            ? `🏆 فوز أهل المدينة! ${winReason}`
-            : `👑 فوز عصابة بابلو! ${winReason}`,
+            ? `🏆 ${copy.townWinTitle} ${winReason}`
+            : `👑 ${copy.gangWinTitle} ${winReason}`,
       });
     }
   });
@@ -372,6 +393,32 @@ export async function updateRoomSettings(
 
     tx.update(ref, {
       settings: merged,
+      updatedAt: Date.now(),
+    });
+  });
+}
+
+export async function updateRoomMode(
+  code: string,
+  hostId: string,
+  mode: GameMode
+): Promise<void> {
+  const db = getDb();
+  const ref = roomRef(code);
+  const cleanMode = normalizeGameMode(mode);
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('الغرفة غير موجودة.');
+    const room = snap.data() as RoomDoc;
+    if (room.hostId !== hostId) {
+      throw new Error('فقط المضيف يمكنه تغيير وضع اللعب.');
+    }
+    if (room.status !== 'lobby') {
+      throw new Error('لا يمكن تغيير وضع اللعب بعد بدء المباراة.');
+    }
+    tx.update(ref, {
+      mode: cleanMode,
       updatedAt: Date.now(),
     });
   });
@@ -706,11 +753,13 @@ export async function triggerNightResolution(code: string, expectedRound: number
   const ref = roomRef(code);
   let announcements: SystemAnnouncement[] = [];
   let resolved = false;
+  let roomMode: GameMode = 'classic';
 
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists()) return;
     const room = snap.data() as RoomDoc;
+    roomMode = normalizeGameMode(room.mode);
 
     if (
       room.status !== 'night' ||
@@ -740,7 +789,7 @@ export async function triggerNightResolution(code: string, expectedRound: number
   });
 
   if (resolved) {
-    await writeAnnouncements(code, announcements);
+    await writeAnnouncements(code, announcements, roomMode);
   }
   return resolved;
 }
@@ -822,11 +871,13 @@ export async function triggerVoteResolution(code: string, expectedRound: number)
   const ref = roomRef(code);
   let announcements: SystemAnnouncement[] = [];
   let resolved = false;
+  let roomMode: GameMode = 'classic';
 
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists()) return;
     const room = snap.data() as RoomDoc;
+    roomMode = normalizeGameMode(room.mode);
 
     if (
       room.status !== 'voting' ||
@@ -858,7 +909,7 @@ export async function triggerVoteResolution(code: string, expectedRound: number)
   });
 
   if (resolved) {
-    await writeAnnouncements(code, announcements);
+    await writeAnnouncements(code, announcements, roomMode);
   }
   return resolved;
 }

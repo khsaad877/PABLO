@@ -39,9 +39,7 @@ export function BottomControlBar({
         {permissions.lockReason && (
           <div
             className={`mb-2 flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-center text-[11px] font-bold ${
-              permissions.isSilencedLock
-                ? 'border-[#C9A24B]/55 bg-[#2A1E10]/95 text-[#FDE68A]'
-                : 'border-[#B91C1C]/45 bg-[#261115]/95 text-[#FCA5A5]'
+              permissions.isSilencedLock ? 'theme-alert-warning' : 'theme-alert-danger'
             }`}
           >
             <Lock className="h-3.5 w-3.5 shrink-0" />
@@ -57,9 +55,9 @@ export function BottomControlBar({
             disabled={micLocked || isRequestingMedia}
             className={`flex items-center justify-center gap-2 rounded-2xl border py-2.5 text-xs font-extrabold transition ${
               micLocked
-                ? 'cursor-not-allowed border-[#B91C1C]/35 bg-[#1B1316] text-[#94A3B8] opacity-75'
+                ? 'cursor-not-allowed border-[var(--theme-danger-border)] bg-[var(--theme-danger-bg)] text-[var(--theme-danger-text)] opacity-80'
                 : isMicEnabled
-                  ? 'border-[#10B981]/60 bg-[#065F46]/35 text-[#6EE7B7] hover:bg-[#065F46]/50'
+                  ? 'theme-alert-success'
                   : 'border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text)] hover:border-[var(--theme-border-accent)]'
             }`}
           >

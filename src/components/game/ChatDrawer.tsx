@@ -99,14 +99,14 @@ export function ChatDrawer({
               if (msg.type !== 'user') {
                 const bannerStyle =
                   msg.type === 'elimination'
-                    ? 'border-[#B91C1C]/50 bg-[#351116]/85 text-[#FECACA]'
+                    ? 'theme-alert-danger'
                     : msg.type === 'silence'
-                      ? 'border-[#C9A24B]/55 bg-[#2A1F10]/90 text-[#FDE68A]'
+                      ? 'theme-alert-warning'
                       : msg.type === 'win'
-                        ? 'border-[#C9A24B] bg-gradient-to-l from-[#362912] to-[#1D1810] text-[#F7E3A6]'
+                        ? 'theme-alert-warning font-extrabold'
                         : msg.type === 'alert'
-                          ? 'border-[#274C6B]/60 bg-[#122230]/90 text-[#BAE6FD]'
-                          : 'border-[#2B3948] bg-[#131A22]/90 text-[#D8D3C8]';
+                          ? 'theme-alert-info'
+                          : 'border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] text-[var(--theme-text)]';
 
                 return (
                   <div
@@ -142,7 +142,7 @@ export function ChatDrawer({
         {/* Input / Strict Phase & Silence Lock */}
         <div className="border-t border-[var(--theme-border)] bg-[var(--theme-bg)]/95 p-3 safe-bottom">
           {error && (
-            <div className="mb-2 rounded-lg border border-[#B91C1C]/50 bg-[#351115] px-2.5 py-1.5 text-[11px] font-bold text-[#FCA5A5]">
+            <div className="theme-alert-danger mb-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold">
               {error}
             </div>
           )}
@@ -167,7 +167,7 @@ export function ChatDrawer({
               </button>
             </form>
           ) : (
-            <div className="flex items-center justify-center gap-2 rounded-xl border border-[#B91C1C]/45 bg-[#241115]/90 px-3 py-2.5 text-center text-xs font-bold text-[#FCA5A5]">
+            <div className="theme-alert-danger flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-center text-xs font-bold">
               <Lock className="h-4 w-4 shrink-0" />
               <span>{permissions.lockReason ?? 'المايك والشات مغلقان خارج وقت الحوار'}</span>
             </div>

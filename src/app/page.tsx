@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
   BookOpen,
+  Crown,
   DoorOpen,
   Loader2,
   PlusCircle,
@@ -16,6 +17,7 @@ import { PabloBrandLogo } from '@/components/PabloBrandLogo';
 import { RulesGuideContent, RulesModal } from '@/components/RulesModal';
 import { FirebaseSetupBanner } from '@/components/FirebaseSetupBanner';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
+import { useTheme } from '@/components/ThemeProvider';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import { normalizeRoomCode } from '@/lib/gameEngine';
 import { createRoom, joinRoom } from '@/lib/roomService';
@@ -30,14 +32,22 @@ import type { LocalSession } from '@/types/game';
 function HomeContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { preferredMode, setPreferredMode, setRoomModeOverride } = useTheme();
 
-  const [mode, setMode] = useState<'join' | 'create'>('create');
+  const [actionTab, setActionTab] = useState<'join' | 'create'>('create');
   const [displayName, setDisplayName] = useState('');
   const [roomCode, setRoomCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [savedSession, setSavedSession] = useState<LocalSession | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
+
+  const isGirls = preferredMode === 'girls';
+
+  // Ensure Home always uses user's preferredMode (clear any previous room override)
+  useEffect(() => {
+    setRoomModeOverride(null);
+  }, [setRoomModeOverride]);
 
   useEffect(() => {
     const existing = getLocalSession();
@@ -51,7 +61,7 @@ function HomeContent() {
     const inviteCode = searchParams.get('join');
     if (inviteCode) {
       setRoomCode(normalizeRoomCode(inviteCode));
-      setMode('join');
+      setActionTab('join');
     }
   }, [searchParams]);
 
@@ -69,8 +79,8 @@ function HomeContent() {
       const existing = getLocalSession();
       const playerId = existing?.playerId ?? generatePlayerId();
 
-      if (mode === 'create') {
-        const room = await createRoom(displayName, playerId);
+      if (actionTab === 'create') {
+        const room = await createRoom(displayName, playerId, preferredMode);
         saveLocalSession({
           playerId,
           playerName: room.players[playerId].name,
@@ -104,7 +114,7 @@ function HomeContent() {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 pb-12 pt-8 sm:px-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 pb-12 pt-6 sm:px-6 sm:pt-8">
       {/* Top quick-action bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-border-accent)] bg-[var(--theme-bg-secondary)]/85 px-3 py-1 text-[11px] font-bold text-[var(--theme-accent-soft)]">
@@ -112,7 +122,7 @@ function HomeContent() {
           مزامنة سحابية + صوت وفيديو
         </span>
         <div className="flex items-center gap-2">
-          <ThemeSwitcher variant="pill" />
+          <ThemeSwitcher variant="pill" mode={preferredMode} />
           <button
             type="button"
             onClick={() => setRulesOpen(true)}
@@ -124,9 +134,41 @@ function HomeContent() {
         </div>
       </div>
 
+      {/* Mode Selection ("وضع اللعب") — Classic (بابلو) vs Girls Mode (هالكوتي) */}
+      <section className="mb-5">
+        <div className="cartel-card rounded-2xl p-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPreferredMode('classic')}
+              className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition sm:text-sm ${
+                !isGirls
+                  ? 'theme-btn-primary shadow-md'
+                  : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
+              }`}
+            >
+              <Crown className="h-4 w-4" />
+              <span>الوضع الكلاسيكي (بابلو)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreferredMode('girls')}
+              className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition sm:text-sm ${
+                isGirls
+                  ? 'theme-btn-primary shadow-md'
+                  : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
+              }`}
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>قسم البنات (هالكوتي)</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* Hero Branding */}
       <section className="mb-6">
-        <PabloBrandLogo size="hero" />
+        <PabloBrandLogo size="hero" mode={preferredMode} />
       </section>
 
       <div className="space-y-4">
@@ -173,15 +215,15 @@ function HomeContent() {
 
         {/* Create / Join Card */}
         <section className="cartel-card rounded-3xl p-5 sm:p-6">
-          <div className="mb-5 grid grid-cols-2 gap-2 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)]/90 p-1.5">
+          <div className="mb-5 grid grid-cols-2 gap-2 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)] p-1.5">
             <button
               type="button"
               onClick={() => {
-                setMode('create');
+                setActionTab('create');
                 setError(null);
               }}
               className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition ${
-                mode === 'create'
+                actionTab === 'create'
                   ? 'theme-btn-primary shadow-md'
                   : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
               }`}
@@ -192,11 +234,11 @@ function HomeContent() {
             <button
               type="button"
               onClick={() => {
-                setMode('join');
+                setActionTab('join');
                 setError(null);
               }}
               className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition ${
-                mode === 'join'
+                actionTab === 'join'
                   ? 'theme-btn-accent shadow-md'
                   : 'text-[var(--theme-text-muted)] hover:text-[var(--theme-text)]'
               }`}
@@ -207,12 +249,43 @@ function HomeContent() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Inline Create-Room Mode Pill so host clearly sees what mode the new room will use */}
+            {actionTab === 'create' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] px-3.5 py-2.5 text-xs">
+                <span className="font-bold text-[var(--theme-text-muted)]">وضع الغرفة الجديدة:</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPreferredMode('classic')}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                      !isGirls
+                        ? 'theme-btn-primary'
+                        : 'border border-[var(--theme-border)] text-[var(--theme-text-muted)]'
+                    }`}
+                  >
+                    كلاسيك (بابلو)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreferredMode('girls')}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                      isGirls
+                        ? 'theme-btn-primary'
+                        : 'border border-[var(--theme-border)] text-[var(--theme-text-muted)]'
+                    }`}
+                  >
+                    قسم البنات (هالكوتي)
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div>
               <label
                 htmlFor="displayName"
                 className="mb-1.5 block text-xs font-bold text-[var(--theme-text)]"
               >
-                اسمك في اللعبة
+                {isGirls ? 'اسمك في اللعبة' : 'اسمك في اللعبة'}
               </label>
               <input
                 id="displayName"
@@ -220,13 +293,15 @@ function HomeContent() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 maxLength={20}
-                placeholder="مثال: أبو فهد، سارة، المحقق..."
+                placeholder={
+                  isGirls ? 'مثال: ريم، نورة، لمى، دانة...' : 'مثال: أبو فهد، سارة، المحقق...'
+                }
                 autoComplete="nickname"
                 className="w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)] px-4 py-3 text-sm font-semibold text-[var(--theme-text)] placeholder-[var(--theme-text-muted)]/60 outline-none transition focus:border-[var(--theme-accent)] focus:ring-2 focus:ring-[var(--theme-accent-bg)]"
               />
             </div>
 
-            {mode === 'join' && (
+            {actionTab === 'join' && (
               <div>
                 <label
                   htmlFor="roomCode"
@@ -250,7 +325,7 @@ function HomeContent() {
             {error && (
               <div
                 role="alert"
-                className="rounded-xl border border-[#B91C1C]/60 bg-[#3B1115]/80 px-3.5 py-2.5 text-xs font-bold text-[#FCA5A5]"
+                className="theme-alert-danger rounded-xl border px-3.5 py-2.5 text-xs font-bold"
               >
                 {error}
               </div>
@@ -260,7 +335,7 @@ function HomeContent() {
               type="submit"
               disabled={isSubmitting}
               className={`flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold shadow-lg transition active:scale-[0.99] disabled:opacity-60 ${
-                mode === 'create'
+                actionTab === 'create'
                   ? 'theme-btn-primary hover:brightness-110'
                   : 'theme-btn-accent hover:brightness-105'
               }`}
@@ -270,10 +345,14 @@ function HomeContent() {
                   <Loader2 className="h-4.5 w-4.5 animate-spin" />
                   <span>جاري الاتصال بالسحابة...</span>
                 </>
-              ) : mode === 'create' ? (
+              ) : actionTab === 'create' ? (
                 <>
                   <Users className="h-4.5 w-4.5" />
-                  <span>إنشاء غرفة جديدة والانتقال للوبي</span>
+                  <span>
+                    {isGirls
+                      ? 'إنشاء غرفة قسم البنات (هالكوتي)'
+                      : 'إنشاء غرفة جديدة والانتقال للوبي'}
+                  </span>
                 </>
               ) : (
                 <>
@@ -285,7 +364,7 @@ function HomeContent() {
           </form>
         </section>
 
-        {/* Home Page Instructions ("دليل الأدوار والتعليمات") — Directly accessible on Home */}
+        {/* Home Page Instructions ("دليل الأدوار والتعليمات") — Mode-aware with Classic / Girls toggle */}
         <section className="cartel-card rounded-3xl p-5 sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -293,19 +372,23 @@ function HomeContent() {
                 <BookOpen className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-base font-extrabold text-[var(--theme-text)]">دليل الأدوار والتعليمات</h2>
+                <h2 className="text-base font-extrabold text-[var(--theme-text)]">
+                  دليل الأدوار والتعليمات
+                </h2>
                 <p className="text-xs text-[var(--theme-text-muted)]">
-                  تعرّف على كل دور، فريقه، وقدراته الليلية قبل بدء الجولة
+                  {isGirls
+                    ? 'تعرّفي على أدوار قسم البنات (هالكوتي) وقدراتها قبل البدء'
+                    : 'تعرّف على كل دور، فريقه، وقدراته الليلية قبل بدء الجولة'}
                 </p>
               </div>
             </div>
           </div>
 
-          <RulesGuideContent />
+          <RulesGuideContent mode={preferredMode} />
         </section>
       </div>
 
-      <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
+      <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} mode={preferredMode} />
     </main>
   );
 }
@@ -315,7 +398,7 @@ export default function HomePage() {
     <Suspense
       fallback={
         <main className="flex min-h-dvh items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-[#C9A24B]" />
+          <Loader2 className="h-8 w-8 animate-spin text-[var(--theme-accent)]" />
         </main>
       }
     >

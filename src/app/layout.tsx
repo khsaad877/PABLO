@@ -39,7 +39,7 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('pablo_theme_v1');if(t==='classic'||t==='noir'||t==='royal'||t==='slate'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='classic';}}catch(e){document.documentElement.dataset.theme='classic';}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var m=localStorage.getItem('pablo_mode_v1');var t=m==='girls'?localStorage.getItem('pablo_girls_theme_v1'):localStorage.getItem('pablo_theme_v1');var validClassic={classic:1,noir:1,royal:1,slate:1};var validGirls={rose_velvet:1,midnight_lavender:1,warm_mocha:1,pearl_white:1};var finalTheme=m==='girls'?(validGirls[t]?t:'rose_velvet'):(validClassic[t]?t:'classic');document.documentElement.dataset.theme=finalTheme;if(finalTheme==='pearl_white'){document.documentElement.classList.remove('dark');}}catch(e){document.documentElement.dataset.theme='classic';}})();`;
 
 export default function RootLayout({
   children,

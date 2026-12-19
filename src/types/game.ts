@@ -1,3 +1,5 @@
+export type GameMode = 'classic' | 'girls';
+
 export type RoleType =
   | 'pablo'
   | 'right_hand'
@@ -98,6 +100,7 @@ export interface VoteReport {
 
 export interface RoomDoc {
   code: string;
+  mode?: GameMode;
   hostId: string;
   status: GamePhase;
   round: number;

@@ -1,6 +1,13 @@
-import { ROLE_DEFINITIONS, getRoleTeam, isGangRole } from './roles.ts';
+import {
+  getModeCopy,
+  getRoleDefinition,
+  getRoleTeam,
+  isGangRole,
+  normalizeGameMode,
+} from './roles.ts';
 import type {
   CommunicationPermissions,
+  GameMode,
   GameSettings,
   NightActions,
   NightReport,
@@ -211,10 +218,14 @@ export function applyRightHandPromotion(players: Record<string, Player>): {
  * - Town wins when all gang members (all Pablos + Right Hand) are eliminated.
  * - Pablo's Gang wins when living gang members >= living non-gang members.
  */
-export function checkWinCondition(players: Record<string, Player>): {
+export function checkWinCondition(
+  players: Record<string, Player>,
+  mode?: GameMode | null
+): {
   winner: WinnerType | null;
   winReason: string | null;
 } {
+  const copy = getModeCopy(mode);
   const living = getLivingPlayers(players);
   const livingGang = living.filter((p) => isGangRole(p.role));
   const livingNonGang = living.filter((p) => !isGangRole(p.role));
@@ -222,14 +233,14 @@ export function checkWinCondition(players: Record<string, Player>): {
   if (livingGang.length === 0) {
     return {
       winner: 'town',
-      winReason: 'تم إقصاء جميع أفراد عصابة بابلو! المدينة عادت آمنة لأهلها.',
+      winReason: copy.townWinReason,
     };
   }
 
   if (livingGang.length >= livingNonGang.length) {
     return {
       winner: 'gang',
-      winReason: 'سيطرت عصابة بابلو على المدينة بالتفوق العددي!',
+      winReason: copy.gangWinReason,
     };
   }
 
@@ -494,16 +505,20 @@ export function resolveNight(room: RoomDoc, nowMs: number = Date.now()): NightRe
   // 6. Right Hand promotion check
   const promoted = applyRightHandPromotion(players);
   const finalPlayers = promoted.players;
+  const mode = normalizeGameMode(room.mode);
+  const copy = getModeCopy(mode);
 
   // 7. Win conditions
-  const { winner, winReason } = checkWinCondition(finalPlayers);
+  const { winner, winReason } = checkWinCondition(finalPlayers, mode);
 
   // 8. Build announcements
   const announcements: SystemAnnouncement[] = [];
   if (eliminatedPlayerId && eliminatedPlayerName) {
     const roleSuffix =
       room.settings.revealRoleOnElimination && eliminatedPlayerRole
-        ? ` (كان دوره: ${ROLE_DEFINITIONS[eliminatedPlayerRole].nameAr})`
+        ? mode === 'girls'
+          ? ` (كان دورها: ${getRoleDefinition(eliminatedPlayerRole, mode).nameAr})`
+          : ` (كان دوره: ${getRoleDefinition(eliminatedPlayerRole, mode).nameAr})`
         : '';
     announcements.push({
       type: 'elimination',
@@ -512,7 +527,7 @@ export function resolveNight(room: RoomDoc, nowMs: number = Date.now()): NightRe
   } else if (savedByDoctor) {
     announcements.push({
       type: 'system',
-      text: '🩺 أشرق الصباح: الطبيبة أنقذت الضحية الليلة! لم يُقتل أحد.',
+      text: copy.doctorSavedAnnouncement,
     });
   } else {
     announcements.push({
@@ -524,14 +539,20 @@ export function resolveNight(room: RoomDoc, nowMs: number = Date.now()): NightRe
   if (silencedPlayerId && silencedPlayerName && !winner) {
     announcements.push({
       type: 'silence',
-      text: `🔇 تم إسكات ${silencedPlayerName} لهذه الجولة! ممنوع يتكلم أو يكتب.`,
+      text:
+        mode === 'girls'
+          ? `🔇 تم إسكات ${silencedPlayerName} من قِبل غندورة لهذه الجولة! ممنوع تتكلم أو تكتب.`
+          : `🔇 تم إسكات ${silencedPlayerName} لهذه الجولة! ممنوع يتكلم أو يكتب.`,
     });
   }
 
   if (winner && winReason) {
     announcements.push({
       type: 'win',
-      text: winner === 'town' ? `🏆 فوز أهل المدينة! ${winReason}` : `👑 فوز عصابة بابلو! ${winReason}`,
+      text:
+        winner === 'town'
+          ? `🏆 ${copy.townWinTitle} ${winReason}`
+          : `👑 ${copy.gangWinTitle} ${winReason}`,
     });
   }
 
@@ -641,15 +662,19 @@ export function resolveVoting(room: RoomDoc, nowMs: number = Date.now()): VoteRe
   // Promote Right Hand if all Pablos are now eliminated
   const promoted = applyRightHandPromotion(players);
   const finalPlayers = promoted.players;
+  const mode = normalizeGameMode(room.mode);
+  const copy = getModeCopy(mode);
 
   // Win check
-  const { winner, winReason } = checkWinCondition(finalPlayers);
+  const { winner, winReason } = checkWinCondition(finalPlayers, mode);
 
   const announcements: SystemAnnouncement[] = [];
   if (eliminatedPlayerId && eliminatedPlayerName) {
     const roleSuffix =
       room.settings.revealRoleOnElimination && eliminatedPlayerRole
-        ? ` — كان دوره: ${ROLE_DEFINITIONS[eliminatedPlayerRole].nameAr}`
+        ? mode === 'girls'
+          ? ` — كان دورها: ${getRoleDefinition(eliminatedPlayerRole, mode).nameAr}`
+          : ` — كان دوره: ${getRoleDefinition(eliminatedPlayerRole, mode).nameAr}`
         : '';
     announcements.push({
       type: 'elimination',
@@ -670,7 +695,10 @@ export function resolveVoting(room: RoomDoc, nowMs: number = Date.now()): VoteRe
   if (winner && winReason) {
     announcements.push({
       type: 'win',
-      text: winner === 'town' ? `🏆 فوز أهل المدينة! ${winReason}` : `👑 فوز عصابة بابلو! ${winReason}`,
+      text:
+        winner === 'town'
+          ? `🏆 ${copy.townWinTitle} ${winReason}`
+          : `👑 ${copy.gangWinTitle} ${winReason}`,
     });
   } else {
     announcements.push({
@@ -716,7 +744,7 @@ export function resolveVoting(room: RoomDoc, nowMs: number = Date.now()): VoteRe
  * - Eliminated players: LOCKED (spectator mode only).
  */
 export function getCommunicationPermissions(
-  room: Pick<RoomDoc, 'status' | 'currentSilencedPlayerId'> | null,
+  room: Pick<RoomDoc, 'status' | 'currentSilencedPlayerId' | 'mode'> | null,
   player: Pick<Player, 'id' | 'isAlive'> | null
 ): CommunicationPermissions {
   if (!room || !player) {
@@ -768,7 +796,10 @@ export function getCommunicationPermissions(
     return {
       canUseMic: false,
       canSendChat: false,
-      lockReason: 'تم إسكاتك لهذه الجولة! ممنوع الكلام أو الكتابة',
+      lockReason:
+        room.mode === 'girls'
+          ? 'تم إسكاتك من قِبل غندورة لهذه الجولة! ممنوع الكلام أو الكتابة'
+          : 'تم إسكاتك لهذه الجولة! ممنوع الكلام أو الكتابة',
       isSilencedLock: true,
       isEliminatedLock: false,
       isPhaseLock: false,

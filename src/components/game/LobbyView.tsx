@@ -11,17 +11,20 @@ import {
   Play,
   Settings2,
   Sliders,
+  Sparkles,
   UserMinus,
   Users,
 } from 'lucide-react';
 import { getMinimumPlayers, getSortedPlayers } from '@/lib/gameEngine';
+import { getModeCopy, getRoleDefinitions, normalizeGameMode } from '@/lib/roles';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
-import type { GameSettings, RoomDoc } from '@/types/game';
+import type { GameMode, GameSettings, RoomDoc } from '@/types/game';
 
 interface LobbyViewProps {
   room: RoomDoc;
   currentPlayerId: string;
   onUpdateSettings: (partial: Partial<GameSettings>) => Promise<void>;
+  onUpdateMode: (mode: GameMode) => Promise<void>;
   onStartGame: () => Promise<void>;
   onKickPlayer: (targetId: string) => Promise<void>;
 }
@@ -32,9 +35,15 @@ export function LobbyView({
   room,
   currentPlayerId,
   onUpdateSettings,
+  onUpdateMode,
   onStartGame,
   onKickPlayer,
 }: LobbyViewProps) {
+  const mode = normalizeGameMode(room.mode);
+  const isGirls = mode === 'girls';
+  const copy = getModeCopy(mode);
+  const roleDefs = getRoleDefinitions(mode);
+
   const isHost = room.hostId === currentPlayerId;
   const players = getSortedPlayers(room.players);
   const minPlayers = getMinimumPlayers(room.settings);
@@ -77,6 +86,16 @@ export function LobbyView({
     }
   };
 
+  const handleModeChange = async (nextMode: GameMode) => {
+    if (!isHost || nextMode === mode) return;
+    setActionError(null);
+    try {
+      await onUpdateMode(nextMode);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'تعذر تغيير وضع اللعب.');
+    }
+  };
+
   const handleCustomTimerCommit = async () => {
     const parsed = Number(customSeconds);
     if (!Number.isFinite(parsed) || parsed < 30 || parsed > 600) {
@@ -106,11 +125,13 @@ export function LobbyView({
 
   return (
     <div className="space-y-4">
-      {/* Room Invite Banner */}
+      {/* Room Invite Banner + Mode Badge + Personal Theme Switcher */}
       <section className="cartel-card space-y-3 rounded-3xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-[11px] font-bold text-[var(--theme-text-muted)]">رمز الغرفة (شاركه مع أصدقائك)</div>
+            <div className="text-[11px] font-bold text-[var(--theme-text-muted)]">
+              {isGirls ? 'رمز الغرفة (شاركيه مع صديقاتك)' : 'رمز الغرفة (شاركه مع أصدقائك)'}
+            </div>
             <div
               dir="ltr"
               className="mt-0.5 font-mono text-3xl font-black tracking-[0.25em] text-[var(--theme-accent-soft)]"
@@ -132,14 +153,52 @@ export function LobbyView({
               onClick={handleCopyInviteLink}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)] px-3 py-2 text-xs font-bold text-[var(--theme-text)] transition hover:border-[var(--theme-border-accent)]"
             >
-              {copiedLink ? <Check className="h-3.5 w-3.5 text-[#10B981]" /> : <Link2 className="h-3.5 w-3.5 text-[var(--theme-accent)]" />}
+              {copiedLink ? (
+                <Check className="h-3.5 w-3.5 text-[#10B981]" />
+              ) : (
+                <Link2 className="h-3.5 w-3.5 text-[var(--theme-accent)]" />
+              )}
               <span>{copiedLink ? 'نُسخ الرابط' : 'رابط دعوة'}</span>
             </button>
           </div>
         </div>
 
+        {/* Game Mode Toggle inside Lobby (Host editable, visible to all) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] px-3.5 py-2.5">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--theme-text)]">
+            <Sparkles className="h-4 w-4 text-[var(--theme-accent)]" />
+            <span>وضع اللعب:</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={!isHost}
+              onClick={() => void handleModeChange('classic')}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                !isGirls
+                  ? 'theme-btn-primary'
+                  : 'border border-[var(--theme-border)] text-[var(--theme-text-muted)]'
+              } disabled:cursor-default`}
+            >
+              كلاسيك (بابلو)
+            </button>
+            <button
+              type="button"
+              disabled={!isHost}
+              onClick={() => void handleModeChange('girls')}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                isGirls
+                  ? 'theme-btn-primary'
+                  : 'border border-[var(--theme-border)] text-[var(--theme-text-muted)]'
+              } disabled:cursor-default`}
+            >
+              قسم البنات (هالكوتي)
+            </button>
+          </div>
+        </div>
+
         {/* Accessible Personal Theme Switcher inside the Lobby */}
-        <ThemeSwitcher variant="lobby" />
+        <ThemeSwitcher variant="lobby" mode={mode} />
       </section>
 
       {/* Players Roster */}
@@ -148,17 +207,15 @@ export function LobbyView({
           <div className="flex items-center gap-2">
             <Users className="h-4.5 w-4.5 text-[var(--theme-accent)]" />
             <h2 className="text-sm font-extrabold text-[var(--theme-text)]">
-              اللاعبون في اللوبي ({players.length})
+              {copy.lobbyPlayersTitle} ({players.length})
             </h2>
           </div>
           <span
             className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-              canStart
-                ? 'border-[#10B981]/50 bg-[#065F46]/30 text-[#6EE7B7]'
-                : 'border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)] text-[var(--theme-accent-soft)]'
+              canStart ? 'theme-alert-success' : 'theme-alert-warning'
             }`}
           >
-            الحد الأدنى: {minPlayers} لاعبين
+            الحد الأدنى: {minPlayers} {copy.minPlayersSuffix}
           </span>
         </div>
 
@@ -172,22 +229,28 @@ export function LobbyView({
                 className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 ${
                   pIsMe
                     ? 'border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)]'
-                    : 'border-[var(--theme-border)] bg-[var(--theme-input-bg)]/85'
+                    : 'border-[var(--theme-border)] bg-[var(--theme-input-bg)]'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  {pIsHost && <Crown className="h-3.5 w-3.5 shrink-0 text-[var(--theme-accent-soft)]" />}
+                  {pIsHost && (
+                    <Crown className="h-3.5 w-3.5 shrink-0 text-[var(--theme-accent-soft)]" />
+                  )}
                   <span className="truncate text-xs font-bold text-[var(--theme-text)]">
                     {p.name}
-                    {pIsMe && <span className="mr-1 text-[10px] text-[var(--theme-accent-soft)]">(أنت)</span>}
+                    {pIsMe && (
+                      <span className="mr-1 text-[10px] text-[var(--theme-accent-soft)]">
+                        ({isGirls ? 'أنتِ' : 'أنت'})
+                      </span>
+                    )}
                   </span>
                 </div>
                 {isHost && !pIsMe && (
                   <button
                     type="button"
                     onClick={() => void onKickPlayer(p.id)}
-                    className="rounded-lg p-1 text-[var(--theme-text-muted)] transition hover:bg-[#3B1115] hover:text-[#FCA5A5]"
-                    title="استبعاد اللاعب"
+                    className="rounded-lg p-1 text-[var(--theme-text-muted)] transition hover:bg-[var(--theme-danger-bg)] hover:text-[var(--theme-danger-text)]"
+                    title="استبعاد"
                     aria-label={`استبعاد ${p.name}`}
                   >
                     <UserMinus className="h-3.5 w-3.5" />
@@ -203,10 +266,12 @@ export function LobbyView({
       <section className="cartel-card rounded-3xl p-4 sm:p-5">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Settings2 className="h-4.5 w-4.5 text-[#C9A24B]" />
+            <Settings2 className="h-4.5 w-4.5 text-[var(--theme-accent)]" />
             <div>
-              <h2 className="text-sm font-extrabold text-[#F4EFE6]">إعدادات وتخصيص الجولة</h2>
-              <p className="text-[11px] text-[#9BA7B4]">
+              <h2 className="text-sm font-extrabold text-[var(--theme-text)]">
+                إعدادات وتخصيص الجولة
+              </h2>
+              <p className="text-[11px] text-[var(--theme-text-muted)]">
                 {isHost
                   ? 'تحكم في مدة الحوار والأدوار الفعالة قبل بدء اللعبة'
                   : 'المضيف يختار إعدادات الجولة الحالية (تتحدث مباشرة)'}
@@ -214,7 +279,7 @@ export function LobbyView({
             </div>
           </div>
           {!isHost && (
-            <span className="rounded-full border border-[#2B3948] bg-[#0E1318] px-2.5 py-1 text-[10px] font-bold text-[#9BA7B4]">
+            <span className="rounded-full border border-[var(--theme-border)] bg-[var(--theme-input-bg)] px-2.5 py-1 text-[10px] font-bold text-[var(--theme-text-muted)]">
               تحكم المضيف فقط
             </span>
           )}
@@ -222,13 +287,13 @@ export function LobbyView({
 
         <div className="space-y-4">
           {/* Discussion Timer */}
-          <div className="rounded-2xl border border-[#2B3948] bg-[#0E1318]/75 p-3.5">
+          <div className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] p-3.5">
             <div className="mb-2.5 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-extrabold text-[#F4EFE6]">
-                <Clock className="h-4 w-4 text-[#38BDF8]" />
+              <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--theme-text)]">
+                <Clock className="h-4 w-4 text-[var(--theme-accent)]" />
                 <span>مؤقت الحوار والمناقشة</span>
               </div>
-              <span className="rounded-lg bg-[#162736] px-2.5 py-0.5 text-xs font-extrabold text-[#7DD3FC]">
+              <span className="theme-alert-info rounded-lg border px-2.5 py-0.5 text-xs font-extrabold">
                 {room.settings.discussionSeconds} ثانية
               </span>
             </div>
@@ -247,8 +312,8 @@ export function LobbyView({
                     }}
                     className={`rounded-xl border py-2 text-xs font-bold transition ${
                       active
-                        ? 'border-[#38BDF8] bg-[#143547] text-[#F4EFE6]'
-                        : 'border-[#2B3948] bg-[#131A22] text-[#9BA7B4] hover:border-[#38BDF8]/50'
+                        ? 'theme-btn-primary border-transparent shadow-sm'
+                        : 'border-[var(--theme-border)] bg-[var(--theme-surface)] text-[var(--theme-text-muted)] hover:border-[var(--theme-border-accent)]'
                     } disabled:cursor-default`}
                   >
                     {sec} ث
@@ -259,21 +324,21 @@ export function LobbyView({
 
             {isHost && (
               <div className="mt-2.5 flex items-center gap-2">
-                <Sliders className="h-3.5 w-3.5 shrink-0 text-[#9BA7B4]" />
+                <Sliders className="h-3.5 w-3.5 shrink-0 text-[var(--theme-text-muted)]" />
                 <input
                   type="number"
                   min={30}
                   max={600}
                   value={customSeconds}
                   onChange={(e) => setCustomSeconds(e.target.value)}
-                  className="w-24 rounded-lg border border-[#2B3948] bg-[#131A22] px-2.5 py-1.5 text-center text-xs font-bold text-[#F4EFE6] outline-none focus:border-[#C9A24B]"
+                  className="w-24 rounded-lg border border-[var(--theme-border)] bg-[var(--theme-input-bg)] px-2.5 py-1.5 text-center text-xs font-bold text-[var(--theme-text)] outline-none focus:border-[var(--theme-accent)]"
                   aria-label="مدة حوار مخصصة بالثواني"
                 />
-                <span className="text-[11px] text-[#9BA7B4]">ثانية (30 - 600)</span>
+                <span className="text-[11px] text-[var(--theme-text-muted)]">ثانية (30 - 600)</span>
                 <button
                   type="button"
                   onClick={() => void handleCustomTimerCommit()}
-                  className="mr-auto rounded-lg border border-[#C9A24B]/45 bg-[#C9A24B]/15 px-3 py-1.5 text-[11px] font-bold text-[#E5C878] hover:bg-[#C9A24B]/25"
+                  className="mr-auto rounded-lg border border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)] px-3 py-1.5 text-[11px] font-bold text-[var(--theme-accent-soft)] hover:brightness-110"
                 >
                   تطبيق
                 </button>
@@ -281,35 +346,35 @@ export function LobbyView({
             )}
           </div>
 
-          {/* Role & Rule Toggles */}
+          {/* Role & Rule Toggles (Dynamically named for Classic vs Girls Mode!) */}
           <div className="grid gap-2 sm:grid-cols-2">
             <SettingToggle
-              title="الطبيبة (Doctor)"
-              subtitle="تحمي لاعباً ليلاً (ونفسها مرة واحدة)"
+              title={copy.doctorToggleTitle}
+              subtitle={copy.doctorToggleSubtitle}
               checked={room.settings.enableDoctor}
               disabled={!isHost}
               accent="emerald"
               onChange={(val) => void handleApplySetting({ enableDoctor: val })}
             />
             <SettingToggle
-              title="المحقق (Detective)"
-              subtitle="يكشف إن كان اللاعب من العصابة أو بريء"
+              title={copy.detectiveToggleTitle}
+              subtitle={copy.detectiveToggleSubtitle}
               checked={room.settings.enableDetective}
               disabled={!isHost}
               accent="teal"
               onChange={(val) => void handleApplySetting({ enableDetective: val })}
             />
             <SettingToggle
-              title="المحتال (Con Artist)"
-              subtitle="يبدّل دوره أو أدوار لاعبين سراً ليلاً"
+              title={copy.conArtistToggleTitle}
+              subtitle={copy.conArtistToggleSubtitle}
               checked={room.settings.enableConArtist}
               disabled={!isHost}
               accent="gold"
               onChange={(val) => void handleApplySetting({ enableConArtist: val })}
             />
             <SettingToggle
-              title="اثنين بابلو (Double Pablo)"
-              subtitle="زعيمان للعصابة (موصى به لـ 7+ لاعبين)"
+              title={copy.doubleBossToggleTitle}
+              subtitle={copy.doubleBossToggleSubtitle}
               checked={room.settings.doublePablo}
               disabled={!isHost}
               accent="crimson"
@@ -317,8 +382,8 @@ export function LobbyView({
             />
             <div className="sm:col-span-2">
               <SettingToggle
-                title="كشف دور اللاعب المُقصى"
-                subtitle="إظهار دور اللاعب المقصي بعد التصويت أو التصفية الليلية"
+                title={copy.revealRoleToggleTitle}
+                subtitle={copy.revealRoleToggleSubtitle}
                 checked={room.settings.revealRoleOnElimination}
                 disabled={!isHost}
                 accent="gold"
@@ -328,32 +393,34 @@ export function LobbyView({
           </div>
 
           {/* Live Role Distribution Preview */}
-          <div className="rounded-xl border border-[#2B3948] bg-[#0E1318]/65 px-3.5 py-2.5 text-[11px] text-[#B6C0CA]">
-            <div className="mb-1 font-bold text-[#E5C878]">توزيع الأدوار المتوقع:</div>
+          <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] px-3.5 py-2.5 text-[11px] text-[var(--theme-text-muted)]">
+            <div className="mb-1.5 font-bold text-[var(--theme-accent-soft)]">
+              توزيع الأدوار المتوقع:
+            </div>
             <div className="flex flex-wrap gap-1.5">
-              <span className="rounded-md bg-[#8B1E24]/35 px-2 py-0.5 font-bold text-[#FCA5A5]">
-                {pabloCount} بابلو
+              <span className="role-badge-pablo rounded-md border px-2 py-0.5 font-bold">
+                {pabloCount} {roleDefs.pablo.nameAr}
               </span>
-              <span className="rounded-md bg-[#7F1D1D]/30 px-2 py-0.5 font-bold text-[#FDBA74]">
-                1 الذراع اليمين
+              <span className="role-badge-right_hand rounded-md border px-2 py-0.5 font-bold">
+                1 {roleDefs.right_hand.nameAr}
               </span>
               {room.settings.enableDoctor && (
-                <span className="rounded-md bg-[#065F46]/35 px-2 py-0.5 font-bold text-[#6EE7B7]">
-                  1 الطبيبة
+                <span className="role-badge-doctor rounded-md border px-2 py-0.5 font-bold">
+                  1 {roleDefs.doctor.nameAr}
                 </span>
               )}
               {room.settings.enableDetective && (
-                <span className="rounded-md bg-[#164E63]/35 px-2 py-0.5 font-bold text-[#7DD3FC]">
-                  1 المحقق
+                <span className="role-badge-detective rounded-md border px-2 py-0.5 font-bold">
+                  1 {roleDefs.detective.nameAr}
                 </span>
               )}
               {room.settings.enableConArtist && (
-                <span className="rounded-md bg-[#C9A24B]/20 px-2 py-0.5 font-bold text-[#F3DA94]">
-                  1 المحتال
+                <span className="role-badge-con_artist rounded-md border px-2 py-0.5 font-bold">
+                  1 {roleDefs.con_artist.nameAr}
                 </span>
               )}
-              <span className="rounded-md bg-[#334155]/45 px-2 py-0.5 font-bold text-[#E2E8F0]">
-                {citizenCount} مواطن
+              <span className="role-badge-citizen rounded-md border px-2 py-0.5 font-bold">
+                {citizenCount} {roleDefs.citizen.nameAr}
               </span>
             </div>
           </div>
@@ -361,10 +428,7 @@ export function LobbyView({
       </section>
 
       {actionError && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-[#B91C1C]/60 bg-[#3B1115]/85 px-4 py-3 text-xs font-bold text-[#FCA5A5]"
-        >
+        <div role="alert" className="theme-alert-danger rounded-2xl border px-4 py-3 text-xs font-bold">
           {actionError}
         </div>
       )}
@@ -385,17 +449,22 @@ export function LobbyView({
           ) : canStart ? (
             <>
               <Play className="h-5 w-5" />
-              <span>بدء لعبة بابلو ({players.length} لاعبين)</span>
+              <span>
+                {copy.startGamePrefix} ({players.length} {copy.playerNounPlural})
+              </span>
             </>
           ) : (
             <span>
-              بانتظار {minPlayers - players.length} لاعب إضافي للبدء (الحد الأدنى {minPlayers})
+              بانتظار {minPlayers - players.length} {copy.playerNounSingular} إضافي للبدء (الحد
+              الأدنى {minPlayers})
             </span>
           )}
         </button>
       ) : (
-        <div className="cartel-card rounded-2xl p-4 text-center text-xs font-bold text-[#D8D3C8]">
-          بانتظار المضيف لبدء اللعبة… يمكنك تجربة المايك والكاميرا والشات الآن!
+        <div className="cartel-card rounded-2xl p-4 text-center text-xs font-bold text-[var(--theme-text)]">
+          {isGirls
+            ? 'بانتظار المضيفة لبدء الجولة… يمكنك تجربة المايك والكاميرا والشات الآن!'
+            : 'بانتظار المضيف لبدء اللعبة… يمكنك تجربة المايك والكاميرا والشات الآن!'}
         </div>
       )}
     </div>
@@ -426,7 +495,7 @@ function SettingToggle({
         ? 'bg-[#10B981]'
         : accent === 'teal'
           ? 'bg-[#0EA5E9]'
-          : 'bg-[#C9A24B]';
+          : 'bg-[var(--theme-accent)]';
 
   return (
     <button
@@ -438,7 +507,7 @@ function SettingToggle({
       className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-right transition ${
         checked
           ? 'border-[var(--theme-border-accent)] bg-[var(--theme-surface)]'
-          : 'border-[var(--theme-border)] bg-[var(--theme-input-bg)]/80 opacity-80'
+          : 'border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] opacity-80'
       } ${disabled ? 'cursor-default' : 'hover:border-[var(--theme-accent)]'}`}
     >
       <div className="min-w-0">

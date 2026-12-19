@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { getSortedPlayers } from '@/lib/gameEngine';
+import { getModeCopy, normalizeGameMode } from '@/lib/roles';
 import { RoleBadge } from '@/components/RoleBadge';
 import type { Player, RoomDoc } from '@/types/game';
 
@@ -34,6 +35,10 @@ export function DayPhaseView({
   onEndDiscussionEarly,
 }: DayPhaseViewProps) {
   const [ending, setEnding] = useState(false);
+  const mode = normalizeGameMode(room.mode);
+  const isGirls = mode === 'girls';
+  const copy = getModeCopy(mode);
+
   const isHost = room.hostId === currentPlayer.id;
   const players = getSortedPlayers(room.players);
   const report = room.lastNightReport;
@@ -55,19 +60,21 @@ export function DayPhaseView({
 
   return (
     <div className="space-y-4">
-      {/* Synchronized Discussion Timer Header (Teal / Slate Blue Theme) */}
+      {/* Synchronized Discussion Timer Header */}
       <section className="cartel-card-day rounded-3xl p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#38BDF8]/45 bg-[#123142] text-[#7DD3FC]">
+            <div className="theme-alert-info flex h-10 w-10 items-center justify-center rounded-xl border">
               <Sun className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-[#F4EFE6]">
+              <h2 className="text-base font-extrabold text-[var(--theme-text)]">
                 الحوار الصباحي — الجولة {room.round}
               </h2>
-              <p className="text-xs text-[#A5D4E6]">
-                المايك والشات مفتوحان للأحياء الآن — ناقشوا الشكوك قبل التصويت!
+              <p className="text-xs text-[var(--theme-text-muted)]">
+                {isGirls
+                  ? 'المايك والشات مفتوحان للأحياء الآن — ناقشن الشكوك لكشف عصابة هالكوتي!'
+                  : 'المايك والشات مفتوحان للأحياء الآن — ناقشوا الشكوك قبل التصويت!'}
               </p>
             </div>
           </div>
@@ -75,15 +82,15 @@ export function DayPhaseView({
           <div
             className={`rounded-2xl border px-3.5 py-2 font-mono text-xl font-black ${
               remainingSeconds <= 15
-                ? 'animate-pulse border-[#F87171] bg-[#3B1115] text-[#FCA5A5]'
-                : 'border-[#38BDF8]/50 bg-[#0E1B24] text-[#7DD3FC]'
+                ? 'theme-alert-danger animate-pulse'
+                : 'theme-alert-info'
             }`}
           >
             {formatTimer(remainingSeconds)}
           </div>
         </div>
 
-        <div className="h-2 w-full overflow-hidden rounded-full bg-[#0E1318]">
+        <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--theme-bg-secondary)]">
           <div
             className={`h-full rounded-full transition-all duration-500 ${
               remainingSeconds <= 15
@@ -101,34 +108,36 @@ export function DayPhaseView({
           {report.eliminatedPlayerId && report.eliminatedPlayerName ? (
             <div className="cartel-card-crimson flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#B91C1C]/60 bg-[#7F1D1D]/45 text-[#FCA5A5]">
+                <div className="theme-alert-danger flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border">
                   <Skull className="h-5 w-5" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-[#FCA5A5]">تقرير الصباح</div>
-                  <div className="text-sm font-extrabold text-[#F4EFE6]">
+                  <div className="text-xs font-bold text-[var(--theme-danger-text)]">تقرير الصباح</div>
+                  <div className="text-sm font-extrabold text-[var(--theme-text)]">
                     تمت تصفية {report.eliminatedPlayerName} هذه الليلة!
                   </div>
                 </div>
               </div>
-              {report.eliminatedPlayerRole && <RoleBadge role={report.eliminatedPlayerRole} />}
+              {report.eliminatedPlayerRole && (
+                <RoleBadge role={report.eliminatedPlayerRole} mode={mode} />
+              )}
             </div>
           ) : report.savedByDoctor ? (
             <div className="cartel-card-emerald flex items-center gap-3 rounded-2xl p-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#10B981]/50 bg-[#065F46]/45 text-[#6EE7B7]">
+              <div className="theme-alert-success flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border">
                 <HeartPulse className="h-5 w-5" />
               </div>
               <div>
-                <div className="text-xs font-bold text-[#6EE7B7]">إنقاذ بطولي!</div>
-                <div className="text-sm font-extrabold text-[#F4EFE6]">
-                  الطبيبة أنقذت الضحية الليلة! لم يُقتل أحد.
+                <div className="text-xs font-bold text-[var(--theme-success-text)]">إنقاذ بطولي!</div>
+                <div className="text-sm font-extrabold text-[var(--theme-text)]">
+                  {copy.doctorSavedHeadline}
                 </div>
               </div>
             </div>
           ) : (
             <div className="cartel-card flex items-center gap-3 rounded-2xl p-4">
-              <Sun className="h-5 w-5 shrink-0 text-[#C9A24B]" />
-              <div className="text-sm font-bold text-[#F4EFE6]">
+              <Sun className="h-5 w-5 shrink-0 text-[var(--theme-accent)]" />
+              <div className="text-sm font-bold text-[var(--theme-text)]">
                 مرّت ليلة هادئة دون أي ضحايا في المدينة.
               </div>
             </div>
@@ -136,17 +145,21 @@ export function DayPhaseView({
 
           {/* Silenced Announcement */}
           {report.silencedPlayerId && report.silencedPlayerName && (
-            <div className="flex items-center gap-3 rounded-2xl border border-[#C9A24B]/55 bg-gradient-to-l from-[#2E2110]/95 to-[#1E140E]/95 p-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#B91C1C]/50 bg-[#7F1D1D]/40 text-[#FDE68A]">
+            <div className="theme-alert-warning flex items-center gap-3 rounded-2xl border p-4">
+              <div className="theme-alert-danger flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border">
                 <MicOff className="h-5 w-5" />
               </div>
               <div>
-                <div className="text-sm font-extrabold text-[#FDE68A]">
-                  تم إسكات {report.silencedPlayerName} لهذه الجولة! ممنوع يتكلم أو يكتب
+                <div className="text-sm font-extrabold">
+                  {isGirls
+                    ? `تم إسكات ${report.silencedPlayerName} من قِبل غندورة لهذه الجولة! ممنوع تتكلم أو تكتب`
+                    : `تم إسكات ${report.silencedPlayerName} لهذه الجولة! ممنوع يتكلم أو يكتب`}
                 </div>
                 {isMeSilenced && (
-                  <p className="mt-0.5 text-xs text-[#F4EFE6]/85">
-                    أنت المُسكت هذه الجولة — استمع للنقاش وستتمكن من التصويت عند فتح الصناديق.
+                  <p className="mt-0.5 text-xs opacity-90">
+                    {isGirls
+                      ? 'أنتِ المُسكتة هذه الجولة — استمعي للنقاش وستتمكنين من التصويت عند فتح الصناديق.'
+                      : 'أنت المُسكت هذه الجولة — استمع للنقاش وستتمكن من التصويت عند فتح الصناديق.'}
                   </p>
                 )}
               </div>
@@ -158,11 +171,11 @@ export function DayPhaseView({
       {/* Citizens & Status Roster */}
       <section className="cartel-card rounded-3xl p-4">
         <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-extrabold text-[#E5C878]">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--theme-accent-soft)]">
             <Users className="h-4 w-4" />
-            <span>سكان المدينة</span>
+            <span>{isGirls ? 'المشاركات في المدينة' : 'سكان المدينة'}</span>
           </div>
-          <span className="text-[11px] font-bold text-[#9BA7B4]">
+          <span className="text-[11px] font-bold text-[var(--theme-text-muted)]">
             أحياء: {players.filter((p) => p.isAlive).length} / {players.length}
           </span>
         </div>
@@ -175,28 +188,30 @@ export function DayPhaseView({
                 key={p.id}
                 className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 ${
                   !p.isAlive
-                    ? 'border-[#334155]/50 bg-[#0F141A]/75 opacity-60'
+                    ? 'border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] opacity-60'
                     : silenced
-                      ? 'border-[#C9A24B]/60 bg-[#2A1D10]/85'
-                      : 'border-[var(--theme-border)] bg-[var(--theme-bg-secondary)]'
+                      ? 'theme-alert-warning'
+                      : 'border-[var(--theme-border)] bg-[var(--theme-surface)]'
                 }`}
               >
                 <span
                   className={`truncate text-xs font-bold ${
-                    !p.isAlive ? 'text-[#94A3B8] line-through' : 'text-[#F4EFE6]'
+                    !p.isAlive
+                      ? 'text-[var(--theme-text-muted)] line-through'
+                      : 'text-[var(--theme-text)]'
                   }`}
                 >
                   {p.name}
                 </span>
 
                 {!p.isAlive ? (
-                  <span className="shrink-0 rounded-md bg-[#7F1D1D]/55 px-1.5 py-0.5 text-[10px] font-bold text-[#FCA5A5]">
-                    مُقصى
+                  <span className="theme-alert-danger shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-bold">
+                    {isGirls ? 'مُقصاة' : 'مُقصى'}
                   </span>
                 ) : silenced ? (
-                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-[#B91C1C]/75 px-1.5 py-0.5 text-[10px] font-bold text-[#F4EFE6]">
+                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-[#B91C1C] px-1.5 py-0.5 text-[10px] font-bold text-white">
                     <MicOff className="h-2.5 w-2.5" />
-                    مُسكت
+                    {isGirls ? 'مُسكتة' : 'مُسكت'}
                   </span>
                 ) : (
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[#10B981]" />

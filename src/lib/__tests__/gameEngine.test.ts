@@ -325,4 +325,46 @@ describe('PABLO Game Engine', () => {
     assert.equal(dayDead.canSendChat, false);
     assert.equal(dayDead.isEliminatedLock, true);
   });
+
+  it('produces Girls Mode (هالكوتي) announcements and win reasons cleanly', () => {
+    const room = makeRoom(
+      [
+        makePlayer('p1', 'ريم', 'pablo'),
+        makePlayer('p2', 'دانة', 'right_hand'),
+        makePlayer('p3', 'نورة', 'doctor'),
+        makePlayer('p4', 'سارة', 'detective'),
+        makePlayer('p5', 'لمى', 'citizen'),
+      ],
+      { mode: 'girls' }
+    );
+
+    room.nightActions.pabloTargets = { p1: 'p5' };
+    room.nightActions.pabloConfirmed = { p1: true };
+    room.nightActions.doctorTarget = 'p5';
+    room.nightActions.doctorSubmitted = true;
+    room.nightActions.rightHandTarget = 'p4';
+    room.nightActions.rightHandSubmitted = true;
+
+    const nightRes = resolveNight(room, 20000);
+    assert.equal(nightRes.lastNightReport.savedByDoctor, true);
+    assert.equal(
+      nightRes.announcements.some((a) => a.text.includes('المداوية أنقذت الضحية الليلة!')),
+      true
+    );
+    assert.equal(
+      nightRes.announcements.some((a) => a.text.includes('غندورة') && a.text.includes('سارة')),
+      true
+    );
+
+    const girlsWin = checkWinCondition(
+      {
+        p1: makePlayer('p1', 'ريم', 'pablo', false),
+        p2: makePlayer('p2', 'دانة', 'right_hand', false),
+        p3: makePlayer('p3', 'نورة', 'doctor', true),
+      },
+      'girls'
+    );
+    assert.equal(girlsWin.winner, 'town');
+    assert.equal(girlsWin.winReason?.includes('عصابة هالكوتي'), true);
+  });
 });

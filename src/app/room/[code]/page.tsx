@@ -14,6 +14,7 @@ import { PabloBrandLogo } from '@/components/PabloBrandLogo';
 import { RulesModal } from '@/components/RulesModal';
 import { FirebaseSetupBanner } from '@/components/FirebaseSetupBanner';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
+import { useTheme } from '@/components/ThemeProvider';
 import { SecretRoleCard } from '@/components/game/SecretRoleCard';
 import { VideoGrid } from '@/components/game/VideoGrid';
 import { ChatDrawer } from '@/components/game/ChatDrawer';
@@ -32,6 +33,7 @@ import {
   haveAllLivingPlayersVoted,
   normalizeRoomCode,
 } from '@/lib/gameEngine';
+import { normalizeGameMode } from '@/lib/roles';
 import {
   joinRoom,
   kickPlayer,
@@ -51,6 +53,7 @@ import {
   transitionDayToVoting,
   triggerNightResolution,
   triggerVoteResolution,
+  updateRoomMode,
   updateRoomSettings,
 } from '@/lib/roomService';
 import {
@@ -59,7 +62,7 @@ import {
   getLocalSession,
   saveLocalSession,
 } from '@/lib/session';
-import type { ChatMessage, ConArtistAction, GameSettings, RoomDoc } from '@/types/game';
+import type { ChatMessage, ConArtistAction, GameMode, GameSettings, RoomDoc } from '@/types/game';
 
 interface RoomPageProps {
   params: Promise<{ code: string }>;
@@ -69,6 +72,7 @@ export default function RoomPage({ params }: RoomPageProps) {
   const resolvedParams = use(params);
   const code = normalizeRoomCode(resolvedParams.code);
   const router = useRouter();
+  const { setRoomModeOverride } = useTheme();
 
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
@@ -160,6 +164,19 @@ export default function RoomPage({ params }: RoomPageProps) {
       setUnreadCount(messages.length - lastSeenMessageCountRef.current);
     }
   }, [chatOpen, messages.length]);
+
+  const roomMode = normalizeGameMode(room?.mode);
+
+  // Automatically sync ThemeProvider's activeMode to this room's mode (so guests joining a Girls room
+  // immediately see Girls Mode branding, roles, announcements, and the 4 Girls Mode themes)
+  useEffect(() => {
+    if (room) {
+      setRoomModeOverride(normalizeGameMode(room.mode));
+    }
+    return () => {
+      setRoomModeOverride(null);
+    };
+  }, [room, setRoomModeOverride]);
 
   const currentPlayer = useMemo(() => {
     if (!room || !playerId) return null;
@@ -292,6 +309,14 @@ export default function RoomPage({ params }: RoomPageProps) {
     [currentPlayer, room]
   );
 
+  const handleUpdateMode = useCallback(
+    async (nextMode: GameMode) => {
+      if (!room || !currentPlayer) return;
+      await updateRoomMode(room.code, currentPlayer.id, nextMode);
+    },
+    [currentPlayer, room]
+  );
+
   const handleStartGame = useCallback(async () => {
     if (!room || !currentPlayer) return;
     await startGame(room.code, currentPlayer.id);
@@ -416,12 +441,12 @@ export default function RoomPage({ params }: RoomPageProps) {
   if (!isFirebaseConfigured()) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-4">
-        <PabloBrandLogo size="hero" />
+        <PabloBrandLogo size="hero" mode={roomMode} />
         <FirebaseSetupBanner />
         <button
           type="button"
           onClick={() => router.push('/')}
-          className="rounded-2xl border border-[#2B3948] bg-[#131A22] py-3 text-sm font-bold text-[#F4EFE6]"
+          className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-surface)] py-3 text-sm font-bold text-[var(--theme-text)]"
         >
           العودة للصفحة الرئيسية
         </button>
@@ -432,8 +457,8 @@ export default function RoomPage({ params }: RoomPageProps) {
   if (roomLoading || !sessionReady) {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4">
-        <Loader2 className="h-9 w-9 animate-spin text-[#C9A24B]" />
-        <p className="text-sm font-bold text-[#D8D3C8]">جاري الاتصال بغرفة {code}…</p>
+        <Loader2 className="h-9 w-9 animate-spin text-[var(--theme-accent)]" />
+        <p className="text-sm font-bold text-[var(--theme-text)]">جاري الاتصال بغرفة {code}…</p>
       </main>
     );
   }
@@ -441,11 +466,11 @@ export default function RoomPage({ params }: RoomPageProps) {
   if (roomError || !room) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#B91C1C]/50 bg-[#3B1115] text-[#FCA5A5]">
+        <div className="theme-alert-danger flex h-14 w-14 items-center justify-center rounded-2xl border">
           <AlertTriangle className="h-7 w-7" />
         </div>
-        <h1 className="text-lg font-extrabold text-[#F4EFE6]">تعذر الدخول إلى الغرفة</h1>
-        <p className="text-xs text-[#9BA7B4]">
+        <h1 className="text-lg font-extrabold text-[var(--theme-text)]">تعذر الدخول إلى الغرفة</h1>
+        <p className="text-xs text-[var(--theme-text-muted)]">
           {roomError ?? 'لم يتم العثور على غرفة بهذا الرمز.'}
         </p>
         <button
@@ -454,7 +479,7 @@ export default function RoomPage({ params }: RoomPageProps) {
             clearLocalSession();
             router.push('/');
           }}
-          className="w-full rounded-2xl bg-gradient-to-l from-[#8B1E24] to-[#B91C1C] py-3 text-sm font-extrabold text-[#F4EFE6]"
+          className="theme-btn-primary w-full rounded-2xl py-3 text-sm font-extrabold"
         >
           العودة إلى الصفحة الرئيسية
         </button>
@@ -466,24 +491,24 @@ export default function RoomPage({ params }: RoomPageProps) {
   if (!currentPlayer) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 px-4 py-8">
-        <PabloBrandLogo size="hero" />
+        <PabloBrandLogo size="hero" mode={roomMode} />
         <section className="cartel-card rounded-3xl p-5">
           <div className="mb-4 text-center">
-            <div className="text-xs text-[#9BA7B4]">الانضمام المباشر للغرفة</div>
-            <div dir="ltr" className="font-mono text-2xl font-black tracking-[0.25em] text-[#E5C878]">
+            <div className="text-xs text-[var(--theme-text-muted)]">الانضمام المباشر للغرفة</div>
+            <div dir="ltr" className="font-mono text-2xl font-black tracking-[0.25em] text-[var(--theme-accent-soft)]">
               {room.code}
             </div>
           </div>
 
           {room.status !== 'lobby' ? (
             <div className="space-y-4 text-center">
-              <div className="rounded-xl border border-[#B91C1C]/50 bg-[#351115] p-3 text-xs font-bold text-[#FCA5A5]">
+              <div className="theme-alert-danger rounded-xl border p-3 text-xs font-bold">
                 اللعبة بدأت بالفعل في هذه الغرفة ولا يمكن الانضمام الآن.
               </div>
               <button
                 type="button"
                 onClick={() => router.push('/')}
-                className="w-full rounded-xl border border-[#2B3948] bg-[#0E1318] py-2.5 text-xs font-bold text-[#F4EFE6]"
+                className="w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] py-2.5 text-xs font-bold text-[var(--theme-text)]"
               >
                 العودة للرئيسية
               </button>
@@ -493,9 +518,9 @@ export default function RoomPage({ params }: RoomPageProps) {
               <div>
                 <label
                   htmlFor="quickName"
-                  className="mb-1.5 block text-xs font-bold text-[#D8D3C8]"
+                  className="mb-1.5 block text-xs font-bold text-[var(--theme-text)]"
                 >
-                  اختر اسمك للانضمام
+                  {roomMode === 'girls' ? 'اختاري اسمك للانضمام' : 'اختر اسمك للانضمام'}
                 </label>
                 <input
                   id="quickName"
@@ -504,12 +529,12 @@ export default function RoomPage({ params }: RoomPageProps) {
                   onChange={(e) => setQuickJoinName(e.target.value)}
                   maxLength={20}
                   placeholder="اكتب اسمك..."
-                  className="w-full rounded-xl border border-[#2B3948] bg-[#0E1318] px-4 py-3 text-sm font-semibold text-[#F4EFE6] outline-none focus:border-[#C9A24B]"
+                  className="w-full rounded-xl border border-[var(--theme-border)] bg-[var(--theme-input-bg)] px-4 py-3 text-sm font-semibold text-[var(--theme-text)] outline-none focus:border-[var(--theme-accent)]"
                 />
               </div>
 
               {quickJoinError && (
-                <div className="rounded-xl border border-[#B91C1C]/55 bg-[#351115] px-3 py-2 text-xs font-bold text-[#FCA5A5]">
+                <div className="theme-alert-danger rounded-xl border px-3 py-2 text-xs font-bold">
                   {quickJoinError}
                 </div>
               )}
@@ -517,7 +542,7 @@ export default function RoomPage({ params }: RoomPageProps) {
               <button
                 type="submit"
                 disabled={quickJoinBusy}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#C9A24B] to-[#E2C375] py-3 text-sm font-extrabold text-[#0E1318]"
+                className="theme-btn-accent flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-extrabold"
               >
                 {quickJoinBusy ? (
                   <Loader2 className="h-4.5 w-4.5 animate-spin" />
@@ -537,21 +562,21 @@ export default function RoomPage({ params }: RoomPageProps) {
 
   const phaseBadge =
     room.status === 'lobby'
-      ? { label: 'اللوبي', cls: 'border-[#C9A24B]/45 bg-[#C9A24B]/15 text-[#E5C878]' }
+      ? { label: 'اللوبي', cls: 'border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)] text-[var(--theme-accent-soft)]' }
       : room.status === 'night'
-        ? { label: `الليل • ج${room.round}`, cls: 'border-[#B91C1C]/55 bg-[#3B1115] text-[#FCA5A5]' }
+        ? { label: `الليل • ج${room.round}`, cls: 'theme-alert-danger' }
         : room.status === 'day'
-          ? { label: `الحوار • ج${room.round}`, cls: 'border-[#38BDF8]/50 bg-[#123142] text-[#7DD3FC]' }
+          ? { label: `الحوار • ج${room.round}`, cls: 'theme-alert-info' }
           : room.status === 'voting'
-            ? { label: `التصويت • ج${room.round}`, cls: 'border-[#F87171]/60 bg-[#4A141A] text-[#FECACA]' }
-            : { label: 'نهاية المباراة', cls: 'border-[#10B981]/50 bg-[#065F46]/40 text-[#6EE7B7]' };
+            ? { label: `التصويت • ج${room.round}`, cls: 'theme-alert-danger' }
+            : { label: 'نهاية المباراة', cls: 'theme-alert-success' };
 
   return (
     <div className="min-h-dvh pb-36">
       {/* Sticky Compact Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--theme-border-accent)] bg-[var(--theme-bg)]/92 backdrop-blur-md">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
-          <PabloBrandLogo size="compact" />
+          <PabloBrandLogo size="compact" mode={roomMode} />
 
           <div className="flex items-center gap-1.5">
             <span
@@ -567,7 +592,7 @@ export default function RoomPage({ params }: RoomPageProps) {
               {room.code}
             </span>
 
-            <ThemeSwitcher variant="icon" />
+            <ThemeSwitcher variant="icon" mode={roomMode} />
 
             <button
               type="button"
@@ -588,7 +613,7 @@ export default function RoomPage({ params }: RoomPageProps) {
                   setLeaveConfirmOpen(true);
                 }
               }}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] text-[var(--theme-text-muted)] transition hover:border-[#B91C1C]/60 hover:text-[#FCA5A5]"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--theme-border)] bg-[var(--theme-bg-secondary)] text-[var(--theme-text-muted)] transition hover:border-[var(--theme-danger-border)] hover:text-[var(--theme-danger-text)]"
               title="مغادرة الغرفة"
               aria-label="مغادرة الغرفة"
             >
@@ -602,12 +627,12 @@ export default function RoomPage({ params }: RoomPageProps) {
       <main className="mx-auto max-w-3xl space-y-3.5 px-3 pt-3 sm:px-4">
         {/* Graceful Media Permission Notice */}
         {rtc.mediaNotice && (
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#C9A24B]/40 bg-[#231C11]/90 px-3.5 py-2 text-[11px] font-semibold text-[#F3DA94]">
+          <div className="theme-alert-warning flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-[11px] font-semibold">
             <span>{rtc.mediaNotice}</span>
             <button
               type="button"
               onClick={rtc.dismissMediaNotice}
-              className="rounded-lg p-1 text-[#E5C878] hover:bg-[#0E1318]/40"
+              className="rounded-lg p-1 hover:opacity-75"
               aria-label="إغلاق التنبيه"
             >
               <X className="h-3.5 w-3.5" />
@@ -634,6 +659,7 @@ export default function RoomPage({ params }: RoomPageProps) {
             key={`role-card-${room.round}`}
             player={currentPlayer}
             allPlayers={sortedPlayers}
+            mode={roomMode}
           />
         )}
 
@@ -643,6 +669,7 @@ export default function RoomPage({ params }: RoomPageProps) {
             room={room}
             currentPlayerId={currentPlayer.id}
             onUpdateSettings={handleUpdateSettings}
+            onUpdateMode={handleUpdateMode}
             onStartGame={handleStartGame}
             onKickPlayer={handleKickPlayer}
           />
@@ -717,7 +744,7 @@ export default function RoomPage({ params }: RoomPageProps) {
       />
 
       {/* Rules Modal */}
-      <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
+      <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} mode={roomMode} />
 
       {/* Active Game Leave Confirmation Dialog */}
       {leaveConfirmOpen && (
@@ -727,22 +754,22 @@ export default function RoomPage({ params }: RoomPageProps) {
           aria-modal="true"
         >
           <div className="cartel-card w-full max-w-sm rounded-3xl p-5 text-center">
-            <h3 className="text-base font-extrabold text-[#F4EFE6]">مغادرة المباراة؟</h3>
-            <p className="mt-2 text-xs leading-relaxed text-[#9BA7B4]">
+            <h3 className="text-base font-extrabold text-[var(--theme-text)]">مغادرة المباراة؟</h3>
+            <p className="mt-2 text-xs leading-relaxed text-[var(--theme-text-muted)]">
               اللعبة قيد التشغيل حالياً. إذا غادرت الآن سيتم اعتبارك منسحباً من الجولة.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setLeaveConfirmOpen(false)}
-                className="rounded-xl border border-[#2B3948] bg-[#0E1318] py-2.5 text-xs font-bold text-[#F4EFE6]"
+                className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-surface)] py-2.5 text-xs font-bold text-[var(--theme-text)]"
               >
                 البقاء في اللعبة
               </button>
               <button
                 type="button"
                 onClick={() => void handleConfirmLeave()}
-                className="rounded-xl bg-[#B91C1C] py-2.5 text-xs font-extrabold text-[#F4EFE6]"
+                className="rounded-xl bg-[#B91C1C] py-2.5 text-xs font-extrabold text-white"
               >
                 نعم، مغادرة
               </button>

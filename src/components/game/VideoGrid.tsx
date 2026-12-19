@@ -219,12 +219,22 @@ function VideoTile({
         ) : null}
       </div>
 
-      {/* Bottom Name Overlay */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent px-2 pb-1.5 pt-4">
-        <div className="truncate text-[11px] font-bold text-[var(--theme-text)]">
+      {/* Bottom Name Overlay — adapts cleanly to both live video and Pearl White light mode avatars */}
+      <div
+        className={`pointer-events-none absolute inset-x-0 bottom-0 px-2 pb-1.5 pt-4 ${
+          showVideoFeed
+            ? 'bg-gradient-to-t from-black/85 via-black/55 to-transparent text-white'
+            : 'bg-gradient-to-t from-[var(--theme-bg-secondary)]/95 via-[var(--theme-bg-secondary)]/75 to-transparent text-[var(--theme-text)]'
+        }`}
+      >
+        <div className="truncate text-[11px] font-bold">
           {player.name}
           {isLocal && (
-            <span className="mr-1 text-[10px] font-semibold text-[var(--theme-accent-soft)]">
+            <span
+              className={`mr-1 text-[10px] font-semibold ${
+                showVideoFeed ? 'text-amber-300' : 'text-[var(--theme-accent-soft)]'
+              }`}
+            >
               (أنت)
             </span>
           )}
