@@ -3,7 +3,7 @@ import {
   collection,
   doc,
   getDoc,
-  limit,
+  limitToLast,
   onSnapshot,
   orderBy,
   query,
@@ -35,7 +35,7 @@ import {
   type SystemAnnouncement,
 } from '@/lib/gameEngine';
 import { getModeCopy, isGangRole, normalizeGameMode } from '@/lib/roles';
-import { generateBotId, pickNextBotName } from '@/lib/bots';
+import { decideBotNightAction, generateBotId, pickNextBotName } from '@/lib/bots';
 import type {
   ChatMessage,
   ConArtistAction,
@@ -842,6 +842,127 @@ export async function submitConArtistAction(
   });
 }
 
+export async function hostSkipNight(code: string, hostId: string): Promise<boolean> {
+  const db = getDb();
+  const ref = roomRef(code);
+  let announcements: SystemAnnouncement[] = [];
+  let resolved = false;
+  let roomMode: GameMode = 'classic';
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return;
+    const room = snap.data() as RoomDoc;
+    roomMode = normalizeGameMode(room.mode);
+
+    if (
+      room.hostId !== hostId ||
+      room.status !== 'night' ||
+      room.nightActions.resolvedRound >= room.round
+    ) {
+      return;
+    }
+
+    // Clone room players and nightActions so we can finalize all pending bot night actions atomically
+    const draftPlayers: Record<string, Player> = {};
+    for (const [id, p] of Object.entries(room.players)) {
+      draftPlayers[id] = { ...p, detectiveNotes: [...(p.detectiveNotes ?? [])] };
+    }
+
+    const draftActions = {
+      ...room.nightActions,
+      pabloTargets: { ...room.nightActions.pabloTargets },
+      pabloConfirmed: { ...room.nightActions.pabloConfirmed },
+    };
+
+    const draftRoom: RoomDoc = {
+      ...room,
+      players: draftPlayers,
+      nightActions: draftActions,
+    };
+
+    const livingBots = Object.values(draftPlayers).filter(
+      (p) => p.isBot && p.isAlive && p.role && p.role !== 'citizen'
+    );
+
+    // Finalize every pending bot night action with valid targets
+    for (const bot of livingBots) {
+      if (!bot.role) continue;
+      if (bot.role === 'pablo') {
+        if (!draftActions.pabloConfirmed[bot.id] || !draftActions.pabloTargets[bot.id]) {
+          const decision = decideBotNightAction(draftRoom, bot);
+          if (decision?.type === 'pablo') {
+            draftActions.pabloTargets[bot.id] = decision.targetId;
+            draftActions.pabloConfirmed[bot.id] = true;
+          }
+        }
+      } else if (bot.role === 'right_hand' && !draftActions.rightHandSubmitted) {
+        const decision = decideBotNightAction(draftRoom, bot);
+        if (decision?.type === 'right_hand') {
+          draftActions.rightHandTarget = decision.targetId;
+          draftActions.rightHandSubmitted = true;
+        }
+      } else if (bot.role === 'doctor' && !draftActions.doctorSubmitted) {
+        const decision = decideBotNightAction(draftRoom, bot);
+        if (decision?.type === 'doctor') {
+          draftActions.doctorTarget = decision.targetId;
+          draftActions.doctorSubmitted = true;
+        }
+      } else if (bot.role === 'detective' && !draftActions.detectiveSubmitted) {
+        const decision = decideBotNightAction(draftRoom, bot);
+        if (decision?.type === 'detective') {
+          const target = draftPlayers[decision.targetId];
+          if (target) {
+            draftPlayers[bot.id] = {
+              ...draftPlayers[bot.id],
+              detectiveNotes: [
+                ...(draftPlayers[bot.id].detectiveNotes ?? []),
+                {
+                  round: room.round,
+                  targetId: target.id,
+                  targetName: target.name,
+                  isGang: isGangRole(target.role),
+                },
+              ],
+            };
+          }
+          draftActions.detectiveTarget = decision.targetId;
+          draftActions.detectiveSubmitted = true;
+        }
+      } else if (bot.role === 'con_artist' && !draftActions.conArtistSubmitted) {
+        const decision = decideBotNightAction(draftRoom, bot);
+        if (decision?.type === 'con_artist') {
+          draftActions.conArtistAction = decision.action;
+          draftActions.conArtistSubmitted = true;
+        }
+      }
+    }
+
+    const result = resolveNight(draftRoom, Date.now());
+    announcements = result.announcements;
+    resolved = true;
+
+    tx.update(ref, {
+      players: result.players,
+      status: result.status,
+      lastSilencedPlayerId: result.lastSilencedPlayerId,
+      currentSilencedPlayerId: result.currentSilencedPlayerId,
+      lastNightReport: result.lastNightReport,
+      winner: result.winner,
+      winReason: result.winReason,
+      phaseStartedAt: result.phaseStartedAt,
+      phaseEndsAt: result.phaseEndsAt,
+      nightActions: result.nightActions,
+      updatedAt: Date.now(),
+    });
+  });
+
+  if (resolved) {
+    await writeAnnouncements(code, announcements, roomMode);
+  }
+  return resolved;
+}
+
 export async function triggerNightResolution(code: string, expectedRound: number): Promise<boolean> {
   const db = getDb();
   const ref = roomRef(code);
@@ -1155,7 +1276,7 @@ export function subscribeToMessages(
   onData: (messages: ChatMessage[]) => void,
   onError: (err: Error) => void
 ): Unsubscribe {
-  const q = query(messagesCol(code), orderBy('createdAt', 'asc'), limit(200));
+  const q = query(messagesCol(code), orderBy('createdAt', 'asc'), limitToLast(200));
   return onSnapshot(
     q,
     (snap) => {

@@ -55,7 +55,7 @@ function selectArabicVoice(
   const saVoice = arabicVoices.find((v) => v.lang.toLowerCase().startsWith('ar-sa'));
   if (saVoice) return saVoice;
 
-  // 4. First available Arabic voice
+  // 4. Any available Arabic voice (if none, caller falls back to browser default voice)
   return arabicVoices[0];
 }
 
@@ -76,12 +76,13 @@ export function useBotSpeech({
   const spokenIdsRef = useRef<Set<string>>(new Set());
   const mountTimestampRef = useRef<number>(Date.now());
   const isSpeakingRef = useRef(false);
+  const unlockedRef = useRef(false);
   const fallbackTimerRef = useRef<number | null>(null);
   const pauseTimerRef = useRef<number | null>(null);
 
   enabledRef.current = isBotVoiceEnabled;
 
-  // Hydrate saved toggle preference & detect Web Speech API availability
+  // Hydrate saved toggle preference, detect Web Speech API, and unlock on first user tap/click (Safari/Chrome)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const supported =
@@ -98,7 +99,10 @@ export function useBotSpeech({
       // Ignore storage access errors
     }
 
-    if (!supported) return;
+    if (!supported) {
+      console.log('[BOT] Web Speech API (speechSynthesis) not supported in this browser');
+      return;
+    }
 
     const loadVoices = () => {
       voicesRef.current = window.speechSynthesis.getVoices();
@@ -106,8 +110,37 @@ export function useBotSpeech({
     loadVoices();
     window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
 
+    // Unlock Safari/Chrome speechSynthesis on the very first user gesture
+    const unlockSpeech = () => {
+      if (unlockedRef.current) return;
+      unlockedRef.current = true;
+      try {
+        window.speechSynthesis.resume();
+        const warmup = new SpeechSynthesisUtterance('');
+        warmup.volume = 0;
+        warmup.lang = 'ar-SA';
+        window.speechSynthesis.speak(warmup);
+        console.log('[BOT] TTS speechSynthesis unlocked on user gesture');
+      } catch {
+        // Ignore browser unlock quirks
+      }
+      window.removeEventListener('pointerdown', unlockSpeech);
+      window.removeEventListener('touchstart', unlockSpeech);
+      window.removeEventListener('click', unlockSpeech);
+      window.removeEventListener('keydown', unlockSpeech);
+    };
+
+    window.addEventListener('pointerdown', unlockSpeech, { passive: true });
+    window.addEventListener('touchstart', unlockSpeech, { passive: true });
+    window.addEventListener('click', unlockSpeech, { passive: true });
+    window.addEventListener('keydown', unlockSpeech, { passive: true });
+
     return () => {
       window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
+      window.removeEventListener('pointerdown', unlockSpeech);
+      window.removeEventListener('touchstart', unlockSpeech);
+      window.removeEventListener('click', unlockSpeech);
+      window.removeEventListener('keydown', unlockSpeech);
     };
   }, []);
 
@@ -156,6 +189,11 @@ export function useBotSpeech({
       isSpeakingRef.current = true;
       setSpeakingBotId(next.botId);
 
+      // Resume synthesis if Chrome/Safari paused it in the background
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+
       const utterance = new SpeechSynthesisUtterance(next.text);
       const voices =
         voicesRef.current.length > 0
@@ -168,6 +206,7 @@ export function useBotSpeech({
         utterance.voice = selectedVoice;
         utterance.lang = selectedVoice.lang;
       } else {
+        // Fallback cleanly to default voice with ar-SA hint if no Arabic voice is installed
         utterance.lang = 'ar-SA';
       }
 
@@ -176,13 +215,22 @@ export function useBotSpeech({
       utterance.rate = profile.rate;
       utterance.volume = 1;
 
+      console.log(`[BOT] TTS speaking for ${next.botName}:`, {
+        voice: selectedVoice?.name ?? 'default',
+        lang: utterance.lang,
+        pitch: profile.pitch,
+        rate: profile.rate,
+        text: next.text,
+      });
+
       let settled = false;
-      const finishCurrent = () => {
+      const finishCurrent = (reason: string) => {
         if (settled) return;
         settled = true;
         clearTimers();
         isSpeakingRef.current = false;
         setSpeakingBotId(null);
+        console.log(`[BOT] TTS finished for ${next.botName} (${reason})`);
 
         if (enabledRef.current && queueRef.current.length > 0) {
           pauseTimerRef.current = window.setTimeout(() => {
@@ -195,15 +243,15 @@ export function useBotSpeech({
       utterance.onstart = () => {
         setSpeakingBotId(next.botId);
       };
-      utterance.onend = finishCurrent;
-      utterance.onerror = finishCurrent;
+      utterance.onend = () => finishCurrent('end');
+      utterance.onerror = (ev) => finishCurrent(`error:${ev.error ?? 'unknown'}`);
 
-      // Safety timeout in case a mobile browser fails to emit onend
       const maxDurationMs = Math.min(18000, Math.max(5500, next.text.length * 145));
-      fallbackTimerRef.current = window.setTimeout(finishCurrent, maxDurationMs);
+      fallbackTimerRef.current = window.setTimeout(() => finishCurrent('timeout'), maxDurationMs);
 
       window.speechSynthesis.speak(utterance);
-    } catch {
+    } catch (err) {
+      console.log('[BOT] TTS exception:', err);
       isSpeakingRef.current = false;
       setSpeakingBotId(null);
     }
@@ -237,7 +285,7 @@ export function useBotSpeech({
       if (spokenIdsRef.current.has(msg.id)) continue;
       spokenIdsRef.current.add(msg.id);
 
-      // Ignore historical messages sent before this client joined/refreshed the page
+      // Ignore historical messages sent before this client loaded the page
       if (msg.createdAt < mountTimestampRef.current - 1500) continue;
 
       if (!enabledRef.current || !isSpeechSupported) continue;
@@ -248,8 +296,8 @@ export function useBotSpeech({
       if (!sender?.isBot || !sender.isAlive) continue;
       if (room.currentSilencedPlayerId === sender.id) continue;
 
-      // Avoid speaking stale messages older than 12s
-      if (Date.now() - msg.createdAt > 12000) continue;
+      // Avoid speaking stale messages older than 15s
+      if (Date.now() - msg.createdAt > 15000) continue;
 
       if (queueRef.current.length >= MAX_QUEUED_SPEECH) {
         queueRef.current.shift();
@@ -261,6 +309,7 @@ export function useBotSpeech({
         text: msg.text,
         mode,
       });
+      console.log(`[BOT] TTS enqueued message from ${sender.name} (queue=${queueRef.current.length})`);
       enqueued = true;
     }
 
@@ -279,8 +328,11 @@ export function useBotSpeech({
         // Ignore
       }
       if (!next) {
+        console.log('[BOT] Bot Voice muted by user');
         stopAllSpeech();
       } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        console.log('[BOT] Bot Voice enabled by user');
+        unlockedRef.current = true;
         try {
           window.speechSynthesis.resume();
         } catch {

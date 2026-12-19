@@ -40,6 +40,7 @@ import {
 import { normalizeGameMode } from '@/lib/roles';
 import {
   addBotPlayer,
+  hostSkipNight,
   joinRoom,
   kickPlayer,
   leaveRoom,
@@ -351,6 +352,12 @@ export default function RoomPage({ params }: RoomPageProps) {
   const handleAddBot = useCallback(async () => {
     if (!room || !currentPlayer) return;
     await addBotPlayer(room.code, currentPlayer.id);
+  }, [currentPlayer, room]);
+
+  const handleSkipNight = useCallback(async () => {
+    if (!room || !currentPlayer) return;
+    console.log('[BOT] Host clicked Skip Night (تخطي الليلة)');
+    await hostSkipNight(room.code, currentPlayer.id);
   }, [currentPlayer, room]);
 
   const handleStartGame = useCallback(async () => {
@@ -743,6 +750,7 @@ export default function RoomPage({ params }: RoomPageProps) {
             room={room}
             currentPlayer={currentPlayer}
             remainingSeconds={remainingSeconds}
+            onSkipNight={handleSkipNight}
             onPabloAction={handlePabloAction}
             onGangSignal={handleGangSignal}
             onRightHandAction={handleRightHandAction}

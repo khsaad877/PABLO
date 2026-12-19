@@ -27,10 +27,10 @@ interface UseBotOrchestratorParams {
   messages: ChatMessage[];
 }
 
-const MAX_MESSAGES_PER_BOT_PER_DAY = 5;
-const PER_BOT_AMBIENT_COOLDOWN_MS = 12000;
-const PER_BOT_REACTION_COOLDOWN_MS = 6500;
-const GLOBAL_BOT_SPACING_MS = 3500;
+const MAX_MESSAGES_PER_BOT_PER_DAY = 6;
+const PER_BOT_AMBIENT_COOLDOWN_MS = 11000;
+const PER_BOT_REACTION_COOLDOWN_MS = 4500;
+const GLOBAL_BOT_SPACING_MS = 2800;
 
 function randomBetween(minMs: number, maxMs: number): number {
   return Math.floor(minMs + Math.random() * (maxMs - minMs));
@@ -76,7 +76,7 @@ export function useBotOrchestrator({
   const botLastSpokeAtRef = useRef<Map<string, number>>(new Map());
   const lastGlobalBotSpeakAtRef = useRef<number>(0);
   const lastChatActivityAtRef = useRef<number>(Date.now());
-  const nextQuietThresholdMsRef = useRef<number>(6000);
+  const nextQuietThresholdMsRef = useRef<number>(13000);
   const inFlightBotsRef = useRef<Set<string>>(new Set());
   const handledHumanMsgIdsRef = useRef<Set<string>>(new Set());
   const activeTimersRef = useRef<Set<number>>(new Set());
@@ -106,13 +106,16 @@ export function useBotOrchestrator({
     handledHumanMsgIdsRef.current.clear();
     lastGlobalBotSpeakAtRef.current = 0;
     lastChatActivityAtRef.current = Date.now();
-    // Initial reaction to Night results arrives after 5-7s of Day start
-    nextQuietThresholdMsRef.current = randomBetween(5000, 7000);
+    nextQuietThresholdMsRef.current = randomBetween(12000, 15000);
+
+    if (isHost && roomStatus) {
+      console.log('[BOT] Phase transition detected on Host:', phaseKey);
+    }
 
     return () => {
       clearTrackedTimers();
     };
-  }, [clearTrackedTimers, phaseKey]);
+  }, [clearTrackedTimers, isHost, phaseKey, roomStatus]);
 
   // =========================================================================
   // 1. NIGHT PHASE AUTOMATION (Host-only, 2–4s natural delay)
@@ -165,6 +168,8 @@ export function useBotOrchestrator({
       scheduledNightKeysRef.current.add(opKey);
 
       const delay = randomBetween(2000, 4000);
+      console.log(`[BOT] Scheduling night action for ${bot.name} (${bot.role}) in ${delay}ms`);
+
       scheduleTimeout(() => {
         void (async () => {
           const latestRoom = roomRef.current;
@@ -217,13 +222,17 @@ export function useBotOrchestrator({
               shouldResolve = res.shouldResolve;
             }
 
+            console.log(`[BOT] Night action submitted for ${latestBot.name} (${decision.type})`, {
+              shouldResolve,
+            });
+
             if (shouldResolve) {
               scheduleTimeout(() => {
                 void triggerNightResolution(latestRoom.code, latestRoom.round);
               }, 1100);
             }
-          } catch {
-            // Ignore transient transaction race
+          } catch (err) {
+            console.log(`[BOT] Night action skipped/race for ${latestBot.name}:`, err);
           }
         })();
       }, delay);
@@ -233,156 +242,280 @@ export function useBotOrchestrator({
   // =========================================================================
   // 2. DAY DISCUSSION CHAT AUTOMATION VIA /api/bot-chat (Host-only, strict locks)
   // =========================================================================
-  const triggerBotChat = useCallback(async (botId: string, wasMentioned: boolean, isReaction: boolean) => {
-    const latestRoom = roomRef.current;
-    if (!latestRoom || latestRoom.status !== 'day') return;
-
-    const bot = latestRoom.players[botId];
-    if (!bot?.isBot || !bot.isAlive || !bot.role) return;
-
-    // STRICT LOCK CHECK: never allow silenced, eliminated, or non-Day bot messages
-    if (latestRoom.currentSilencedPlayerId === bot.id) return;
-    if (!getCommunicationPermissions(latestRoom, bot).canSendChat) return;
-
-    if (inFlightBotsRef.current.has(bot.id)) return;
-
-    const now = Date.now();
-    const sentCount = botDayCountRef.current.get(bot.id) ?? 0;
-    if (sentCount >= MAX_MESSAGES_PER_BOT_PER_DAY) return;
-
-    const lastSpoke = botLastSpokeAtRef.current.get(bot.id) ?? 0;
-    const minCooldown = isReaction ? PER_BOT_REACTION_COOLDOWN_MS : PER_BOT_AMBIENT_COOLDOWN_MS;
-    if (now - lastSpoke < minCooldown) return;
-    if (!wasMentioned && now - lastGlobalBotSpeakAtRef.current < GLOBAL_BOT_SPACING_MS) return;
-
-    inFlightBotsRef.current.add(bot.id);
-    const snapshotPhaseStart = latestRoom.phaseStartedAt;
-    const snapshotRound = latestRoom.round;
-
-    try {
-      const mode = normalizeGameMode(latestRoom.mode);
-      const alivePlayers = getLivingPlayers(latestRoom.players).map((p) => p.name);
-      const silencedPlayerName = latestRoom.currentSilencedPlayerId
-        ? (latestRoom.players[latestRoom.currentSilencedPlayerId]?.name ?? null)
-        : null;
-      const lastEvent = summarizeLastNightEvent(latestRoom);
-
-      const gangTeammates = isGangRole(bot.role)
-        ? Object.values(latestRoom.players)
-            .filter((p) => p.id !== bot.id && isGangRole(p.role))
-            .map((mate) => ({
-              name: mate.name,
-              roleName: mate.role ? getRoleDefinition(mate.role, mode).nameAr : '',
-              isAlive: mate.isAlive,
-            }))
-        : undefined;
-
-      const recentMessages = messagesRef.current.slice(-12).map((m) => ({
-        senderName: m.senderName,
-        text: m.text,
-        type: m.type,
-      }));
-
-      const res = await fetch('/api/bot-chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          botName: bot.name,
-          role: bot.role,
-          mode,
-          phase: latestRoom.status,
-          recentMessages,
-          alivePlayers,
-          silencedPlayer: silencedPlayerName,
-          lastEvent,
-          botMemory: {
-            detectiveNotes: bot.role === 'detective' ? (bot.detectiveNotes ?? []) : undefined,
-            gangTeammates,
-            lastNightSummary: lastEvent,
-            wasMentioned,
-            round: latestRoom.round,
-          },
-        }),
-      });
-
-      if (!res.ok) return;
-      const data = (await res.json()) as { reply?: string | null };
-      if (!data.reply || !data.reply.trim()) return;
-
-      // Re-verify live room state right before writing to Firestore (prevents late-phase leaks!)
-      const currentRoom = roomRef.current;
-      if (
-        !currentRoom ||
-        currentRoom.status !== 'day' ||
-        currentRoom.round !== snapshotRound ||
-        currentRoom.phaseStartedAt !== snapshotPhaseStart
-      ) {
-        return;
-      }
-      const currentBot = currentRoom.players[bot.id];
-      if (
-        !currentBot?.isBot ||
-        !currentBot.isAlive ||
-        currentRoom.currentSilencedPlayerId === currentBot.id ||
-        !getCommunicationPermissions(currentRoom, currentBot).canSendChat
-      ) {
+  const triggerBotChat = useCallback(
+    async (
+      botId: string,
+      reason: 'opening' | 'reaction' | 'quiet',
+      wasMentioned: boolean
+    ) => {
+      const latestRoom = roomRef.current;
+      if (!latestRoom || latestRoom.status !== 'day') {
+        console.log('[BOT] Chat skipped: room is not in day phase');
         return;
       }
 
-      const delivered = await sendBotChatMessage(currentRoom.code, currentBot.id, data.reply);
-      if (delivered) {
-        const ts = Date.now();
-        botDayCountRef.current.set(currentBot.id, sentCount + 1);
-        botLastSpokeAtRef.current.set(currentBot.id, ts);
-        lastGlobalBotSpeakAtRef.current = ts;
-        lastChatActivityAtRef.current = ts;
-        nextQuietThresholdMsRef.current = randomBetween(12000, 15000);
+      const bot = latestRoom.players[botId];
+      if (!bot?.isBot || !bot.isAlive || !bot.role) {
+        console.log('[BOT] Chat skipped: bot not alive or missing role', botId);
+        return;
       }
-    } catch {
-      // Fail gracefully if API key missing or network hiccups
-    } finally {
-      inFlightBotsRef.current.delete(bot.id);
-    }
+
+      // STRICT LOCK CHECK: never allow silenced, eliminated, or non-Day bot messages
+      if (latestRoom.currentSilencedPlayerId === bot.id) {
+        console.log(`[BOT] Chat blocked: ${bot.name} is silenced this round`);
+        return;
+      }
+      if (!getCommunicationPermissions(latestRoom, bot).canSendChat) {
+        console.log(`[BOT] Chat blocked by communication permissions for ${bot.name}`);
+        return;
+      }
+
+      if (inFlightBotsRef.current.has(bot.id)) {
+        console.log(`[BOT] Chat skipped: ${bot.name} already has a request in flight`);
+        return;
+      }
+
+      const now = Date.now();
+      const sentCount = botDayCountRef.current.get(bot.id) ?? 0;
+      if (sentCount >= MAX_MESSAGES_PER_BOT_PER_DAY) {
+        console.log(`[BOT] Chat skipped: ${bot.name} reached day cap (${sentCount})`);
+        return;
+      }
+
+      const lastSpoke = botLastSpokeAtRef.current.get(bot.id) ?? 0;
+      const minCooldown =
+        reason === 'opening'
+          ? 0
+          : reason === 'reaction'
+            ? PER_BOT_REACTION_COOLDOWN_MS
+            : PER_BOT_AMBIENT_COOLDOWN_MS;
+      if (lastSpoke > 0 && now - lastSpoke < minCooldown) {
+        console.log(`[BOT] Chat skipped: ${bot.name} on cooldown`);
+        return;
+      }
+      if (
+        reason === 'quiet' &&
+        lastGlobalBotSpeakAtRef.current > 0 &&
+        now - lastGlobalBotSpeakAtRef.current < GLOBAL_BOT_SPACING_MS
+      ) {
+        console.log(`[BOT] Chat skipped: global bot spacing active`);
+        return;
+      }
+
+      inFlightBotsRef.current.add(bot.id);
+      const snapshotPhaseStart = latestRoom.phaseStartedAt;
+      const snapshotRound = latestRoom.round;
+
+      try {
+        const mode = normalizeGameMode(latestRoom.mode);
+        const alivePlayers = getLivingPlayers(latestRoom.players).map((p) => p.name);
+        const silencedPlayerName = latestRoom.currentSilencedPlayerId
+          ? (latestRoom.players[latestRoom.currentSilencedPlayerId]?.name ?? null)
+          : null;
+        const lastEvent = summarizeLastNightEvent(latestRoom);
+
+        const gangTeammates = isGangRole(bot.role)
+          ? Object.values(latestRoom.players)
+              .filter((p) => p.id !== bot.id && isGangRole(p.role))
+              .map((mate) => ({
+                name: mate.name,
+                roleName: mate.role ? getRoleDefinition(mate.role, mode).nameAr : '',
+                isAlive: mate.isAlive,
+              }))
+          : undefined;
+
+        const recentMessages = messagesRef.current.slice(-12).map((m) => ({
+          senderName: m.senderName,
+          text: m.text,
+          type: m.type,
+        }));
+
+        console.log(`[BOT] Calling /api/bot-chat for ${bot.name} (${bot.role}) [reason=${reason}]`);
+
+        const res = await fetch('/api/bot-chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            botName: bot.name,
+            role: bot.role,
+            mode,
+            phase: latestRoom.status,
+            recentMessages,
+            alivePlayers,
+            silencedPlayer: silencedPlayerName,
+            lastEvent,
+            botMemory: {
+              detectiveNotes: bot.role === 'detective' ? (bot.detectiveNotes ?? []) : undefined,
+              gangTeammates,
+              lastNightSummary: lastEvent,
+              wasMentioned,
+              round: latestRoom.round,
+            },
+          }),
+        });
+
+        const data = (await res.json().catch(() => ({}))) as {
+          reply?: string | null;
+          model?: string;
+          fallback?: boolean;
+          debugError?: string;
+          error?: string;
+        };
+
+        console.log(`[BOT] /api/bot-chat response for ${bot.name}:`, {
+          status: res.status,
+          model: data.model,
+          fallback: data.fallback,
+          debugError: data.debugError ?? data.error ?? null,
+          reply: data.reply,
+        });
+
+        if (!res.ok || !data.reply || !data.reply.trim()) return;
+
+        // Re-verify live room state right before writing to Firestore (prevents late-phase leaks!)
+        const currentRoom = roomRef.current;
+        if (
+          !currentRoom ||
+          currentRoom.status !== 'day' ||
+          currentRoom.round !== snapshotRound ||
+          currentRoom.phaseStartedAt !== snapshotPhaseStart
+        ) {
+          console.log(`[BOT] Dropping reply for ${bot.name}: phase changed while generating`);
+          return;
+        }
+        const currentBot = currentRoom.players[bot.id];
+        if (
+          !currentBot?.isBot ||
+          !currentBot.isAlive ||
+          currentRoom.currentSilencedPlayerId === currentBot.id ||
+          !getCommunicationPermissions(currentRoom, currentBot).canSendChat
+        ) {
+          console.log(`[BOT] Dropping reply for ${bot.name}: bot locked/silenced/eliminated`);
+          return;
+        }
+
+        const delivered = await sendBotChatMessage(currentRoom.code, currentBot.id, data.reply);
+        console.log(`[BOT] Firestore chat write for ${currentBot.name}:`, {
+          delivered,
+          text: data.reply,
+        });
+
+        if (delivered) {
+          const ts = Date.now();
+          botDayCountRef.current.set(currentBot.id, sentCount + 1);
+          botLastSpokeAtRef.current.set(currentBot.id, ts);
+          lastGlobalBotSpeakAtRef.current = ts;
+          lastChatActivityAtRef.current = ts;
+          nextQuietThresholdMsRef.current = randomBetween(12000, 15000);
+        }
+      } catch (err) {
+        console.log(`[BOT] Error generating/sending chat for ${bot.name}:`, err);
+      } finally {
+        inFlightBotsRef.current.delete(bot.id);
+      }
+    },
+    []
+  );
+
+  // Helper to pick best eligible alive unsilenced bot
+  const pickEligibleDayBot = useCallback((latest: RoomDoc): Player | null => {
+    const eligible = getLivingPlayers(latest.players).filter(
+      (p) =>
+        p.isBot &&
+        p.role &&
+        latest.currentSilencedPlayerId !== p.id &&
+        (botDayCountRef.current.get(p.id) ?? 0) < MAX_MESSAGES_PER_BOT_PER_DAY &&
+        !inFlightBotsRef.current.has(p.id)
+    );
+    if (eligible.length === 0) return null;
+
+    eligible.sort((a, b) => {
+      const aHasGangClue =
+        a.role === 'detective' &&
+        (a.detectiveNotes ?? []).some((n) => n.isGang && latest.players[n.targetId]?.isAlive)
+          ? 1
+          : 0;
+      const bHasGangClue =
+        b.role === 'detective' &&
+        (b.detectiveNotes ?? []).some((n) => n.isGang && latest.players[n.targetId]?.isAlive)
+          ? 1
+          : 0;
+      const ca = botDayCountRef.current.get(a.id) ?? 0;
+      const cb = botDayCountRef.current.get(b.id) ?? 0;
+      if (ca === 0 && aHasGangClue !== bHasGangClue) return bHasGangClue - aHasGangClue;
+      if (ca !== cb) return ca - cb;
+      return Math.random() - 0.5;
+    });
+    return eligible[0];
   }, []);
 
-  // Day Trigger A: Immediate Reaction to ANY Human Chat Message (2–5s natural typing delay)
-  // Prioritizes any bot mentioned by name; otherwise picks a relevant/random alive unsilenced bot!
+  // Day Trigger 0: GUARANTEED Opening Bot Message within 3–5 seconds of entering Day Discussion!
+  useEffect(() => {
+    if (!isHost || roomStatus !== 'day') return;
+
+    const openingDelay = randomBetween(3000, 5000);
+    console.log(`[BOT] Scheduling Day opening bot message in ${openingDelay}ms (${phaseKey})`);
+
+    scheduleTimeout(() => {
+      const latest = roomRef.current;
+      if (!latest || latest.status !== 'day') return;
+      const opener = pickEligibleDayBot(latest);
+      if (!opener) {
+        console.log('[BOT] No eligible unsilenced living bot available for Day opening');
+        return;
+      }
+      console.log(`[BOT] Firing Day opening message for ${opener.name}`);
+      void triggerBotChat(opener.id, 'opening', false);
+    }, openingDelay);
+  }, [isHost, phaseKey, pickEligibleDayBot, roomStatus, scheduleTimeout, triggerBotChat]);
+
+  // Day Trigger A: Immediate Reaction to EVERY Human Chat Message (2–4s natural typing delay)
   useEffect(() => {
     if (!isHost || !room || room.status !== 'day' || messages.length === 0) return;
 
-    const latestMsg = messages[messages.length - 1];
-    if (!latestMsg || latestMsg.type !== 'user') return;
-    if (latestMsg.createdAt < room.phaseStartedAt) return;
+    // Scan recent messages from this Day phase so no human message is ever missed if a system banner arrives
+    const recentPhaseUserMsgs = messages
+      .slice(-8)
+      .filter((m) => m.type === 'user' && m.createdAt >= room.phaseStartedAt - 1000);
 
-    // Update quiet-chat tracker whenever ANY user/bot speaks during Day
-    lastChatActivityAtRef.current = Math.max(lastChatActivityAtRef.current, latestMsg.createdAt);
-    nextQuietThresholdMsRef.current = randomBetween(12000, 15000);
+    if (recentPhaseUserMsgs.length === 0) return;
 
-    if (handledHumanMsgIdsRef.current.has(latestMsg.id)) return;
-    handledHumanMsgIdsRef.current.add(latestMsg.id);
+    // Keep quiet-chat timer fresh whenever any user/bot speaks
+    const newest = recentPhaseUserMsgs[recentPhaseUserMsgs.length - 1];
+    if (newest.createdAt > lastChatActivityAtRef.current) {
+      lastChatActivityAtRef.current = newest.createdAt;
+      nextQuietThresholdMsRef.current = randomBetween(12000, 15000);
+    }
 
-    // Only auto-react to HUMAN messages (avoid infinite bot-to-bot loops!)
-    const sender = room.players[latestMsg.senderId];
-    if (sender?.isBot) return;
+    // Find the latest unhandled HUMAN message
+    const unhandledHumanMsgs = recentPhaseUserMsgs.filter((m) => {
+      if (handledHumanMsgIdsRef.current.has(m.id)) return false;
+      const sender = room.players[m.senderId];
+      return Boolean(sender && !sender.isBot);
+    });
+
+    if (unhandledHumanMsgs.length === 0) return;
+
+    // Mark all current unhandled human messages as handled, and react to the newest one
+    unhandledHumanMsgs.forEach((m) => handledHumanMsgIdsRef.current.add(m.id));
+    const targetMsg = unhandledHumanMsgs[unhandledHumanMsgs.length - 1];
 
     const eligibleBots = getLivingPlayers(room.players).filter(
       (p) =>
         p.isBot &&
         p.role &&
-        p.id !== latestMsg.senderId &&
+        p.id !== targetMsg.senderId &&
         room.currentSilencedPlayerId !== p.id &&
         (botDayCountRef.current.get(p.id) ?? 0) < MAX_MESSAGES_PER_BOT_PER_DAY &&
         !inFlightBotsRef.current.has(p.id)
     );
     if (eligibleBots.length === 0) return;
 
-    const mentionedBot = eligibleBots.find((b) => latestMsg.text.includes(b.name));
-
+    const mentionedBot = eligibleBots.find((b) => targetMsg.text.includes(b.name));
     let chosenBot: Player;
     if (mentionedBot) {
       chosenBot = mentionedBot;
     } else {
-      // Pick a bot that hasn't spoken most recently so multiple bots chime in naturally
       const sortedByFreshness = [...eligibleBots].sort((a, b) => {
         const lastA = botLastSpokeAtRef.current.get(a.id) ?? 0;
         const lastB = botLastSpokeAtRef.current.get(b.id) ?? 0;
@@ -392,13 +525,17 @@ export function useBotOrchestrator({
       chosenBot = sortedByFreshness[0];
     }
 
-    const delay = randomBetween(2000, 5000);
+    const delay = randomBetween(2000, 4000);
+    console.log(
+      `[BOT] Human message from "${targetMsg.senderName}" -> scheduling reply from ${chosenBot.name} in ${delay}ms (mentioned=${Boolean(mentionedBot)})`
+    );
+
     scheduleTimeout(() => {
-      void triggerBotChat(chosenBot.id, Boolean(mentionedBot), true);
+      void triggerBotChat(chosenBot.id, 'reaction', Boolean(mentionedBot));
     }, delay);
   }, [isHost, messages, room, scheduleTimeout, triggerBotChat]);
 
-  // Day Trigger B: Proactive Chatter if Chat is Quiet for ~12–15s (or 5–7s right after Night ends)
+  // Day Trigger B: Proactive Chatter if Chat is Quiet for ~12–15 seconds
   useEffect(() => {
     if (!isHost || roomStatus !== 'day') return;
 
@@ -408,53 +545,30 @@ export function useBotOrchestrator({
 
       // Do not initiate proactive messages in the final 4 seconds of Day
       if (latest.phaseEndsAt - Date.now() <= 4000) return;
-
-      // Wait if any bot is currently generating a reply
       if (inFlightBotsRef.current.size > 0) return;
 
       const quietDuration = Date.now() - lastChatActivityAtRef.current;
       if (quietDuration < nextQuietThresholdMsRef.current) return;
 
-      const eligible = getLivingPlayers(latest.players).filter(
-        (p) =>
-          p.isBot &&
-          p.role &&
-          latest.currentSilencedPlayerId !== p.id &&
-          (botDayCountRef.current.get(p.id) ?? 0) < MAX_MESSAGES_PER_BOT_PER_DAY &&
-          Date.now() - (botLastSpokeAtRef.current.get(p.id) ?? 0) >= PER_BOT_AMBIENT_COOLDOWN_MS
-      );
-      if (eligible.length === 0) return;
+      const bot = pickEligibleDayBot(latest);
+      if (!bot) return;
 
-      // Prefer bots with fewest messages spoken so far (and Detective if they have a Gang finding!)
-      eligible.sort((a, b) => {
-        const aHasGangClue =
-          a.role === 'detective' &&
-          (a.detectiveNotes ?? []).some((n) => n.isGang && latest.players[n.targetId]?.isAlive)
-            ? 1
-            : 0;
-        const bHasGangClue =
-          b.role === 'detective' &&
-          (b.detectiveNotes ?? []).some((n) => n.isGang && latest.players[n.targetId]?.isAlive)
-            ? 1
-            : 0;
-        const ca = botDayCountRef.current.get(a.id) ?? 0;
-        const cb = botDayCountRef.current.get(b.id) ?? 0;
-        if (ca === 0 && aHasGangClue !== bHasGangClue) return bHasGangClue - aHasGangClue;
-        if (ca !== cb) return ca - cb;
-        return Math.random() - 0.5;
-      });
+      const lastSpoke = botLastSpokeAtRef.current.get(bot.id) ?? 0;
+      if (lastSpoke > 0 && Date.now() - lastSpoke < PER_BOT_AMBIENT_COOLDOWN_MS) return;
 
-      // Reset quiet clock right away so the interval doesn't double-fire while waiting for fetch
       lastChatActivityAtRef.current = Date.now();
       nextQuietThresholdMsRef.current = randomBetween(12000, 15000);
 
-      void triggerBotChat(eligible[0].id, false, false);
+      console.log(
+        `[BOT] Chat quiet for ${Math.round(quietDuration / 1000)}s -> triggering proactive chatter from ${bot.name}`
+      );
+      void triggerBotChat(bot.id, 'quiet', false);
     }, 1500);
 
     return () => {
       window.clearInterval(interval);
     };
-  }, [isHost, phaseKey, roomStatus, triggerBotChat]);
+  }, [isHost, phaseKey, pickEligibleDayBot, roomStatus, triggerBotChat]);
 
   // =========================================================================
   // 3. VOTING PHASE AUTOMATION (Host-only)
@@ -471,7 +585,9 @@ export function useBotOrchestrator({
       if (scheduledVoteKeysRef.current.has(voteKey)) continue;
       scheduledVoteKeysRef.current.add(voteKey);
 
-      const delay = randomBetween(1800, 4800);
+      const delay = randomBetween(1800, 4500);
+      console.log(`[BOT] Scheduling vote for ${bot.name} in ${delay}ms`);
+
       scheduleTimeout(() => {
         void (async () => {
           const latestRoom = roomRef.current;
@@ -484,13 +600,16 @@ export function useBotOrchestrator({
           const voteTarget = decideBotVote(latestRoom, latestBot, messagesRef.current);
           try {
             const res = await submitVote(latestRoom.code, latestBot.id, voteTarget);
+            console.log(`[BOT] Vote cast by ${latestBot.name} -> ${voteTarget}`, {
+              shouldResolve: res.shouldResolve,
+            });
             if (res.shouldResolve) {
               scheduleTimeout(() => {
                 void triggerVoteResolution(latestRoom.code, latestRoom.round);
               }, 1100);
             }
-          } catch {
-            // Fail gracefully on transient vote resolution race
+          } catch (err) {
+            console.log(`[BOT] Vote skipped/race for ${latestBot.name}:`, err);
           }
         })();
       }, delay);

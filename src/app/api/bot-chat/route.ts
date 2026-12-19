@@ -35,6 +35,103 @@ const VALID_ROLES = new Set<RoleType>([
 
 const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
 
+function pickFallbackReply(body: BotChatRequestBody): string {
+  const mode = normalizeGameMode(body.mode);
+  const isGirls = mode === 'girls';
+  const others = (body.alivePlayers ?? []).filter((name) => name !== body.botName);
+  const suspect =
+    others.length > 0 ? others[Math.floor(Math.random() * others.length)] : isGirls ? 'وحدة ساكتة' : 'واحد ساكت';
+
+  // If Detective / Scout has a confirmed Gang finding in memory, use it even in fallback!
+  if (body.role === 'detective' && body.botMemory?.detectiveNotes?.length) {
+    const gangHit = body.botMemory.detectiveNotes.find(
+      (n) => n.isGang && body.alivePlayers.includes(n.targetName)
+    );
+    if (gangHit) {
+      return isGirls
+        ? `بنات اسمعوني زين، ${gangHit.targetName} من عصابة هالكوتي وأنا متأكدة!`
+        : `يا شباب اسمعوني زين، ${gangHit.targetName} من عصابة بابلو وأنا متأكد!`;
+    }
+    const innocentHit = body.botMemory.detectiveNotes.find(
+      (n) => !n.isGang && body.alivePlayers.includes(n.targetName)
+    );
+    if (innocentHit) {
+      return isGirls
+        ? `بنات خلوكم من ${innocentHit.targetName} تراها بريئة، ركزوا على ${suspect}.`
+        : `يا جماعة خلوا ${innocentHit.targetName} تراه بريء، شوفوا ${suspect} وش وضعه.`;
+    }
+  }
+
+  const classicLines: Record<RoleType, string[]> = {
+    pablo: [
+      `والله يا جماعة أنا مالي دخل، بس هدوء ${suspect} اليوم مو طبيعي أبداً.`,
+      `شوفوا يا شباب، لا نتسرع بالتصويت بس صراحة أحس ${suspect} وراه سالفة.`,
+      `غريبة اللي صار الليلة! ${suspect} ليش ساكت كذا، تكلم خلنا نسمعك.`,
+    ],
+    right_hand: [
+      `صراحة يا شباب أحسنا نلف وندور، ركزوا على ${suspect} أحس كلامه فيه لفة.`,
+      `والله الوضع يحير، بس ${suspect} هو أكثر واحد شاك فيه الحين.`,
+      `يا جماعة اللي ساكت دايم هو المصيبة، وش رايكم في ${suspect}؟`,
+    ],
+    doctor: [
+      `يا شباب لازم نحمي المهمين ونركز زين، مين اللي حسيتوا إنه يشتتنا؟`,
+      `والله الليلة كانت خطيرة، صراحة ${suspect} كلامه ما يطمن أبد.`,
+      `هدوا اللعب يا جماعة وخلونا نحلل بهدوء، أحس ${suspect} يخبي شي.`,
+    ],
+    detective: [
+      `يا جماعة اصبروا شوي وخلوني أراقب الكلام، بس عيني على ${suspect} من أول.`,
+      `صراحة فيه ناس هنا تمثل البراءة بزيادة، ${suspect} وش عندك تقول؟`,
+      `خلونا نسمع كل واحد قبل التصويت، خاصة ${suspect} ما ارتحت له.`,
+    ],
+    con_artist: [
+      `يا شباب ترا الوضع ملخبط أكثر مما تتخيلون، لا تثقون في ${suspect} بسرعة!`,
+      `والله أحس فيه ناس تبدلت علومها اليوم، ${suspect} ليش مرتبك؟`,
+      `شوفوا أنا ما أقول شي، بس لو مكانكم ركزت على ${suspect} اليوم.`,
+    ],
+    citizen: [
+      `يا شباب الليلة اللي راحت تلخبط، صراحة أحس ${suspect} هو بابلو!`,
+      `والله يا جماعة ما أدري ليش بس ${suspect} مريبني من بداية الجولة.`,
+      `شوفوا خلونا نصوت بعقل، ${suspect} عطنا دفاعك قبل ما نصوت عليك.`,
+    ],
+  };
+
+  const girlsLines: Record<RoleType, string[]> = {
+    pablo: [
+      `والله يا بنات أنا مالي دخل أبد، بس هدوء ${suspect} اليوم مرة مو طبيعي!`,
+      `بنات لا تظلموني، شوفوا ${suspect} أحس وراها سالفة ومخبية شي.`,
+      `غريبة اللي صار الليلة! ${suspect} ليش ساكتة كذا، قولي لنا وش رايك؟`,
+    ],
+    right_hand: [
+      `صراحة بنات أحسنا نتشتت، ركزوا على ${suspect} كلامها فيه لفة واضحة.`,
+      `والله الوضع يحير يا بنات، بس أكثر وحدة شاكة فيها الحين هي ${suspect}.`,
+      `بنات اللي ساكتة دايم هي المصيبة، وش رايكم في ${suspect}؟`,
+    ],
+    doctor: [
+      `بنات لازم نركز زين عشان نحمي بعض، صراحة ${suspect} مو مريحتني أبد.`,
+      `والله الليلة كانت تخوف! خلونا نحلل بهدوء، أحس ${suspect} تخبي شي.`,
+      `يا بنات لا تتسرعون بالتصويت، بس اسمعوا دفاع ${suspect} أول.`,
+    ],
+    detective: [
+      `بنات اصبروا شوي خلوني أربط الكلام، بس عيني على ${suspect} من أول.`,
+      `صراحة فيه بنات هنا يمثلون البراءة بزيادة، ${suspect} وش عندك تقولين؟`,
+      `خلونا نسمع الكل قبل التصويت، خصوصاً ${suspect} أحس فيها شي.`,
+    ],
+    con_artist: [
+      `بنات ترا الوضع ملخبط أكثر مما تتخيلون، لا تثقون في ${suspect} بسرعة!`,
+      `والله أحس الأوراق تلخبطت اليوم، ${suspect} ليش مرتبكة كذا؟`,
+      `شوفوا أنا ما أتهم أحد، بس لو مكانكم ركزت على ${suspect} اليوم.`,
+    ],
+    citizen: [
+      `بنات اللي صار بالليل يخوف، صراحة أحس ${suspect} هي هالكوتي!`,
+      `والله يا بنات ما أدري ليش بس ${suspect} شاكة فيها من البداية.`,
+      `شوفوا خلونا نصوت بعقل، ${suspect} دافعي عن نفسك قبل التصويت!`,
+    ],
+  };
+
+  const pool = (isGirls ? girlsLines : classicLines)[body.role] ?? (isGirls ? girlsLines.citizen : classicLines.citizen);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
 function buildRoleDirective(role: RoleType, mode: GameMode): string {
   const isGirls = mode === 'girls';
   const boss = isGirls ? 'هالكوتي' : 'بابلو';
@@ -157,7 +254,6 @@ function sanitizeBotReply(raw: string, botName: string): string {
     .replace(/\s*\n+\s*/g, ' ')
     .trim();
 
-  // Remove accidental leading "Name: " prefix
   const prefixPattern = new RegExp(`^${botName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[:：-]\\s*`);
   cleaned = cleaned.replace(prefixPattern, '').trim();
 
@@ -171,10 +267,11 @@ async function callGeminiModel(
   model: string,
   apiKey: string,
   systemInstruction: string,
-  userPrompt: string
-): Promise<{ ok: boolean; status: number; text: string | null }> {
+  userPrompt: string,
+  includeThinkingConfig: boolean
+): Promise<{ ok: boolean; status: number; text: string | null; errorDetail?: string }> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const timeout = setTimeout(() => controller.abort(), 11000);
 
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
@@ -184,11 +281,10 @@ async function callGeminiModel(
     const generationConfig: Record<string, unknown> = {
       temperature: 0.92,
       topP: 0.92,
-      maxOutputTokens: 120,
+      maxOutputTokens: 160,
     };
 
-    // Disable hidden thinking tokens on 2.5-flash so short Arabic chat stays blazing fast
-    if (model.startsWith('gemini-2.5')) {
+    if (includeThinkingConfig && model.startsWith('gemini-2.5')) {
       generationConfig.thinkingConfig = { thinkingBudget: 0 };
     }
 
@@ -211,11 +307,20 @@ async function callGeminiModel(
     });
 
     if (!res.ok) {
-      return { ok: false, status: res.status, text: null };
+      const errBody = await res.text().catch(() => '');
+      const snippet = errBody.slice(0, 260);
+      console.error(`[BOT-API] Gemini ${model} HTTP ${res.status}:`, snippet);
+      return {
+        ok: false,
+        status: res.status,
+        text: null,
+        errorDetail: `${model} HTTP ${res.status}: ${snippet}`,
+      };
     }
 
     const data = (await res.json()) as {
       candidates?: Array<{
+        finishReason?: string;
         content?: {
           parts?: Array<{ text?: string }>;
         };
@@ -228,23 +333,28 @@ async function callGeminiModel(
         .join(' ')
         .trim() ?? '';
 
-    return { ok: true, status: 200, text: rawText || null };
-  } catch {
-    return { ok: false, status: 500, text: null };
+    if (!rawText) {
+      const reason = data.candidates?.[0]?.finishReason ?? 'EMPTY_CANDIDATES';
+      console.error(`[BOT-API] Gemini ${model} returned empty text (finishReason=${reason})`);
+      return {
+        ok: false,
+        status: 200,
+        text: null,
+        errorDetail: `${model} returned empty response (${reason})`,
+      };
+    }
+
+    return { ok: true, status: 200, text: rawText };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[BOT-API] Gemini ${model} fetch exception:`, message);
+    return { ok: false, status: 500, text: null, errorDetail: `${model} exception: ${message}` };
   } finally {
     clearTimeout(timeout);
   }
 }
 
 export async function POST(request: Request) {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    return NextResponse.json(
-      { error: 'GEMINI_API_KEY is not configured on the server.' },
-      { status: 503 }
-    );
-  }
-
   let body: BotChatRequestBody;
   try {
     body = (await request.json()) as BotChatRequestBody;
@@ -269,28 +379,51 @@ export async function POST(request: Request) {
     return NextResponse.json({ reply: null, skipped: true });
   }
 
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    const debugError = 'GEMINI_API_KEY is not configured on the server; using fallback reply.';
+    console.error('[BOT-API]', debugError);
+    return NextResponse.json({
+      reply: pickFallbackReply(body),
+      fallback: true,
+      debugError,
+    });
+  }
+
   const systemInstruction = buildSystemInstruction(body);
   const userPrompt = buildUserPrompt(body);
+  const errors: string[] = [];
 
   for (const model of GEMINI_MODELS) {
-    const result = await callGeminiModel(model, apiKey, systemInstruction, userPrompt);
+    let result = await callGeminiModel(model, apiKey, systemInstruction, userPrompt, true);
+
+    // If 2.5-flash rejects thinkingConfig on a given endpoint/key, immediately retry without it
+    if (!result.ok && result.status === 400 && model.startsWith('gemini-2.5')) {
+      result = await callGeminiModel(model, apiKey, systemInstruction, userPrompt, false);
+    }
+
     if (result.ok && result.text) {
       const reply = sanitizeBotReply(result.text, body.botName);
       if (reply) {
-        return NextResponse.json({ reply, model });
+        return NextResponse.json({ reply, model, fallback: false });
       }
     }
-    // If invalid key / auth error, don't retry other models
+
+    if (result.errorDetail) {
+      errors.push(result.errorDetail);
+    }
+
     if (result.status === 401 || result.status === 403) {
-      return NextResponse.json(
-        { error: 'Gemini API authentication failed.' },
-        { status: 502 }
-      );
+      break;
     }
   }
 
-  return NextResponse.json(
-    { error: 'Failed to generate bot response from Gemini.' },
-    { status: 502 }
-  );
+  const debugError = errors.join(' | ') || 'All Gemini models failed; using fallback reply.';
+  console.error('[BOT-API] Falling back to built-in Saudi/Gulf line:', debugError);
+
+  return NextResponse.json({
+    reply: pickFallbackReply(body),
+    fallback: true,
+    debugError,
+  });
 }

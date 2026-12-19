@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Crown,
+  FastForward,
   HeartPulse,
   Loader2,
   Lock,
@@ -33,6 +34,7 @@ interface NightPhaseViewProps {
   room: RoomDoc;
   currentPlayer: Player;
   remainingSeconds: number;
+  onSkipNight: () => Promise<void>;
   onPabloAction: (targetId: string, confirm: boolean) => Promise<void>;
   onGangSignal: (text: string, targetId?: string) => Promise<void>;
   onRightHandAction: (targetId: string) => Promise<void>;
@@ -51,6 +53,7 @@ export function NightPhaseView({
   room,
   currentPlayer,
   remainingSeconds,
+  onSkipNight,
   onPabloAction,
   onGangSignal,
   onRightHandAction,
@@ -62,13 +65,27 @@ export function NightPhaseView({
   const isGirls = mode === 'girls';
   const copy = getModeCopy(mode);
   const roleDefs = getRoleDefinitions(mode);
+  const isHost = room.hostId === currentPlayer.id;
 
   const [selectedTarget, setSelectedTarget] = useState<string>('');
   const [conMode, setConMode] = useState<'swap_self' | 'swap_others' | 'skip'>('swap_self');
   const [swapSecondTarget, setSwapSecondTarget] = useState<string>('');
   const [busy, setBusy] = useState(false);
+  const [skippingNight, setSkippingNight] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [latestDetectiveResult, setLatestDetectiveResult] = useState<DetectiveResult | null>(null);
+
+  const handleSkipNightClick = async () => {
+    if (!isHost || skippingNight) return;
+    setSkippingNight(true);
+    setError(null);
+    try {
+      await onSkipNight();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تخطي الليلة.');
+      setSkippingNight(false);
+    }
+  };
 
   const livingPlayers = useMemo(() => getLivingPlayers(room.players), [room.players]);
   const livingPablos = useMemo(() => getLivingPlayersByRole(room.players, 'pablo'), [room.players]);
@@ -158,6 +175,28 @@ export function NightPhaseView({
             style={{ width: `${progressPct}%` }}
           />
         </div>
+
+        {/* Host-only Skip Night button for rapid gameplay & testing */}
+        {isHost && (
+          <button
+            type="button"
+            disabled={skippingNight}
+            onClick={() => void handleSkipNightClick()}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--theme-border-accent)] bg-[var(--theme-accent-bg)] py-2 text-xs font-extrabold text-[var(--theme-accent-soft)] transition hover:brightness-110 disabled:opacity-50"
+          >
+            {skippingNight ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>جاري إنهاء الليلة والانتقال للنهار...</span>
+              </>
+            ) : (
+              <>
+                <FastForward className="h-3.5 w-3.5" />
+                <span>تخطي الليلة (للمضيف)</span>
+              </>
+            )}
+          </button>
+        )}
       </div>
     </div>
   );
